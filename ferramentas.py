@@ -5,6 +5,7 @@
   diagnostico  diagnóstico somente leitura; --online consulta serviços externos sem criar chamadas
   banco        verifica a consistência do banco sem alterar dados
   cifrar-banco cifra o banco (SQLCipher) e cria private/db.key; servidor parado
+  alerta-painel   e-mail quando o painel cai e quando volta (agendado a cada 5 min)
   exportar-banco  cópia SEM cifra do banco, para o backup.sh cifrar com gpg
   microfone    sonda local de microfone em http://127.0.0.1:8791 (não grava áudio)
   ligar-teste  liga para o SEU número (lista de teste) pelo tronco SIP, com trava e teto de tempo
@@ -321,26 +322,15 @@ ALERT_LABELS = {"login": "senhas erradas", "mfa": "códigos do autenticador erra
                 "rate_limit": "bloqueios por excesso de pedidos", "origin": "pedidos de origem estranha"}
 
 
-def alerta_seguranca(args):
-    """E-mail ao dono quando há muitas falhas de acesso (no máximo um a cada 6 h). SMTP e destino vêm de private/alerta.env."""
+def send_alert(subject, body):
+    """Envia um e-mail ao dono. SMTP e destino vêm de private/alerta.env."""
     from email.message import EmailMessage
-    from backend import security
     from backend.connectors import Credentials, Mail, email_address
-    if not os.getenv("GF_ALERT_EMAIL"):
-        raise SystemExit("Defina GF_ALERT_EMAIL (e o SMTP) em private/alerta.env.")
-    alerts = {"hours": 1, "total": 0, "counts": {}, "last": "-"} if args.teste else security.due_alert(None, ALERT_STATE)
-    if not alerts:
-        return
     message = EmailMessage()
     message["From"] = email_address(os.getenv("GF_MAIL_FROM", ""))
     message["To"] = email_address(os.getenv("GF_ALERT_EMAIL"))
-    message["Subject"] = ("[Grupo França] teste do alerta de segurança" if args.teste else
-                          f"[Grupo França] {alerts['total']} falhas de acesso na última hora")
-    detalhes = "\n".join(f"- {n} {ALERT_LABELS.get(acao, acao)}" for acao, n in sorted(alerts["counts"].items()))
-    message.set_content(("Teste: o alerta de segurança está funcionando." if args.teste else
-                         f"O painel registrou {alerts['total']} falhas de acesso na última hora:\n{detalhes}\n"
-                         f"Última: {alerts['last']}.\n\nSe não foi você, troque a senha e confira \"Sessões ativas\" no painel.")
-                        + "\n\nPróximo aviso só depois de 6 horas.")
+    message["Subject"] = f"[Grupo França] {subject}"
+    message.set_content(body)
     try:
         connection = Mail(Credentials()).smtp()
     except ValueError as exc:
@@ -349,9 +339,58 @@ def alerta_seguranca(args):
         connection.send_message(message)
     finally:
         connection.close()
+    print("Alerta enviado.")
+
+
+def need_alert_email():
+    if not os.getenv("GF_ALERT_EMAIL"):
+        raise SystemExit("Defina GF_ALERT_EMAIL (e o SMTP) em private/alerta.env.")
+
+
+def alerta_seguranca(args):
+    """E-mail ao dono quando há muitas falhas de acesso (no máximo um a cada 6 h)."""
+    from backend import security
+    need_alert_email()
+    alerts = {"hours": 1, "total": 0, "counts": {}, "last": "-"} if args.teste else security.due_alert(None, ALERT_STATE)
+    if not alerts:
+        return
+    detalhes = "\n".join(f"- {n} {ALERT_LABELS.get(acao, acao)}" for acao, n in sorted(alerts["counts"].items()))
+    send_alert("teste do alerta de segurança" if args.teste else f"{alerts['total']} falhas de acesso na última hora",
+               ("Teste: o alerta de segurança está funcionando." if args.teste else
+                f"O painel registrou {alerts['total']} falhas de acesso na última hora:\n{detalhes}\n"
+                f"Última: {alerts['last']}.\n\nSe não foi você, troque a senha e confira \"Sessões ativas\" no painel.")
+               + "\n\nPróximo aviso só depois de 6 horas.")
     if not args.teste:
         ALERT_STATE.write_text(str(time.time()))
-    print("Alerta enviado.")
+
+
+PANEL_STATE = ALERT_STATE.with_name("painel-fora.desde")
+
+
+def panel_status(url):
+    """Código HTTP de /healthz, ou None se nem respondeu."""
+    try:
+        with urlopen(f"{url.rstrip('/')}/healthz", timeout=10) as response:
+            return response.status
+    except HTTPError as exc:
+        return exc.code
+    except OSError:
+        return None
+
+
+def alerta_painel(args):
+    """E-mail quando o painel cai e quando volta; um por queda (o estado fica em PANEL_STATE)."""
+    need_alert_email()
+    status = panel_status(args.url)
+    if status == 200:
+        if PANEL_STATE.exists():
+            send_alert("painel voltou", f"O painel voltou a responder. Estava fora desde {PANEL_STATE.read_text()}.")
+            PANEL_STATE.unlink()
+    elif not PANEL_STATE.exists():
+        desde = time.strftime("%d/%m/%Y %H:%M")
+        send_alert("painel fora do ar", f"O painel não respondeu ({status or 'sem resposta'}) às {desde}.\n"
+                   "Veja no computador: systemctl --user status grupofranca-local\n\nAviso de volta quando ele responder.")
+        PANEL_STATE.write_text(desde)
 
 
 def reter_dados(args):
@@ -470,6 +509,9 @@ def main():
     sub = commands.add_parser("alerta-seguranca", help="e-mail ao dono se houver muitas falhas de acesso")
     sub.add_argument("--teste", action="store_true", help="envia um e-mail de teste agora")
     sub.set_defaults(run=alerta_seguranca)
+    sub = commands.add_parser("alerta-painel", help="e-mail ao dono quando o painel cai e quando volta")
+    sub.add_argument("--url", default="http://127.0.0.1:8780", help="endereço do painel")
+    sub.set_defaults(run=alerta_painel)
     sub = commands.add_parser("girar-chave-mfa", help="troca private/mfa.key sem recadastro (servidor parado)")
     sub.add_argument("--banco", type=Path,
                      default=Path(os.getenv("GF_SDR_DATA_DIR") or Path.home() / "GrupoFrancaSDR") / "sdr.sqlite3")

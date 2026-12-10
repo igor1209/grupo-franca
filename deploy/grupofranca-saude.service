@@ -1,0 +1,8 @@
+[Unit]
+Description=Grupo França · e-mail quando o painel cai ou volta
+[Service]
+Type=oneshot
+WorkingDirectory=%h/grupo-franca
+# Mesmo destino e SMTP do alerta de segurança, fora do Git.
+EnvironmentFile=%h/grupo-franca/private/alerta.env
+ExecStart=%h/grupo-franca/.venv/bin/python ferramentas.py alerta-painel
