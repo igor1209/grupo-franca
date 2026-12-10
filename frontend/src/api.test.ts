@@ -1,0 +1,38 @@
+// @vitest-environment jsdom
+import {afterEach,expect,it,vi} from 'vitest';
+import {api} from './api';
+
+afterEach(()=>vi.unstubAllGlobals());
+
+it('renews the page session after a server restart invalidates the CSRF token',async()=>{
+  const expired=vi.fn();
+  window.addEventListener('gf-session-expired',expired,{once:true});
+  vi.stubGlobal('fetch',vi.fn(async()=>({status:403,ok:false,
+    json:async()=>({error:'Sessão expirada. Atualize a página.'})})));
+  await expect(api('/api/state')).rejects.toThrow('Sessão expirada');
+  expect(expired).toHaveBeenCalledOnce();
+});
+
+it('mostra mensagem clara quando o servidor não responde (corpo vazio)',async()=>{
+  vi.stubGlobal('fetch',vi.fn(async()=>({status:502,ok:false,json:async()=>{throw new SyntaxError('Unexpected end of JSON input');}})));
+  await expect(api('/api/action',{action:'x'})).rejects.toThrow('Não foi possível falar com o servidor. Tente novamente em instantes.');
+});
+it('mostra mensagem clara quando a rede falha',async()=>{
+  vi.stubGlobal('fetch',vi.fn(async()=>{throw new TypeError('Failed to fetch');}));
+  await expect(api('/api/state')).rejects.toThrow('Sem conexão com o servidor. Verifique se o sistema está em execução e tente novamente.');
+});
+
+it('repete a ação quando o servidor responde 409 (operação em andamento) e conclui',async()=>{
+  const fetchMock=vi.fn()
+    .mockResolvedValueOnce({status:409,ok:false,json:async()=>({error:'Há uma operação em andamento. Aguarde.'})})
+    .mockResolvedValueOnce({status:200,ok:true,json:async()=>({ok:true})});
+  vi.stubGlobal('fetch',fetchMock);
+  await expect(api('/api/action',{action:'gf_metrics'})).resolves.toEqual({ok:true});
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+it('desiste depois de 3 tentativas seguidas com 409',async()=>{
+  const fetchMock=vi.fn(async()=>({status:409,ok:false,json:async()=>({error:'Há uma operação em andamento. Aguarde.'})}));
+  vi.stubGlobal('fetch',fetchMock);
+  await expect(api('/api/action',{action:'gf_metrics'})).rejects.toThrow('operação em andamento');
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+});

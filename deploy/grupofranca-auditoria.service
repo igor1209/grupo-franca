@@ -1,0 +1,5 @@
+[Unit]
+Description=Grupo França · checagem mensal de bibliotecas
+[Service]
+Type=oneshot
+ExecStart=%h/grupo-franca/deploy/auditoria.sh

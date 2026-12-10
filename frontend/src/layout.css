@@ -1,0 +1,63 @@
+/* Espaçamento: ajustes finais por cima de styles/visual/workplace.css.
+   O prefixo .app-shell sobe a especificidade para valer em qualquer ordem de carga do CSS. */
+
+/* Barra de filtros do Funil e telas parecidas: sem respiro entre a caixa de busca e a borda */
+.app-shell .toolbar.work-filter { padding: 14px 16px; gap: 12px; }
+
+/* Rodapé da barra lateral: o nome não pode ser cortado pelos 3 botões */
+.app-shell .account { flex-wrap: wrap; row-gap: 10px; padding: 10px 3px 4px; }
+.app-shell .account > div { flex: 1 1 calc(100% - 44px); min-width: 0; }
+.app-shell .account b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Tabelas: respiro horizontal menor e colunas com largura útil (a coluna Contato estava espremida) */
+.app-shell .table-wrap th, .app-shell .table-wrap td { padding-left: 10px; padding-right: 10px; }
+.app-shell .table-wrap th:first-child, .app-shell .table-wrap td:first-child { padding-left: 14px; }
+.app-shell .table-wrap th:last-child, .app-shell .table-wrap td:last-child { padding-right: 14px; }
+.app-shell .table-wrap th { white-space: nowrap; }
+.app-shell .table-wrap .select-col { width: 1%; padding-left: 14px; padding-right: 4px; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.app-shell .table-wrap td:nth-child(2), .app-shell .table-wrap th:nth-child(2) { min-width: 180px; }
+.app-shell .row-actions { gap: 6px; }
+.app-shell .row-actions .btn { min-height: 30px; padding: 4px 10px; }
+.app-shell .row-actions .btn.icon { width: 30px; height: 30px; min-height: 30px; padding: 6px; }
+
+/* Grades de indicadores: sem cartão sozinho na última linha */
+.app-shell .work-stats:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (min-width: 1180px) {
+  .app-shell .work-stats:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.app-shell .metrics-grid { display: flex; flex-wrap: wrap; }
+.app-shell .metrics-grid > .metric { flex: 1 1 200px; }
+/* O rótulo ocupa sempre 2 linhas para os números ficarem alinhados entre os cartões */
+.app-shell .gf-metrics .metric > span { display: block; min-height: 2.6em; line-height: 1.3; }
+
+/* Título de cartão colado na tabela logo abaixo (ex.: Equipe > Resultados por pessoa) */
+.app-shell .card > :is(h2, h3) + :is(.table-wrap, table) { margin-top: 14px; }
+
+/* Cartões de configuração: título, texto de apoio e formulário com respiro consistente */
+.app-shell .card > :is(h2, h3) + p { margin-top: 4px; }
+.app-shell .card > p + :is(form, .form-grid, .two-col, .toolbar, details) { margin-top: 16px; }
+.app-shell .card > :is(h2, h3) + .toolbar { margin-top: 12px; }
+.app-shell .card p + .btn { margin-top: 12px; }
+.app-shell .card .btn + p { margin-top: 8px; }
+.app-shell .two-col + .card, .app-shell .section-title + .card { margin-top: 12px; }
+.app-shell .gf-letter + .gf-letter, .app-shell form + .gf-letter { margin-top: 12px; }
+.app-shell .table-wrap + small { display: block; margin-top: 10px; }
+
+/* Rótulos de formulário: o tamanho vinha de 16 px quando o rótulo era filho direto do form */
+.app-shell main form > label { font-size: 12px; color: #91a6c5; }
+.app-shell main form > label:has(input[type="checkbox"]) { color: #c9d3e3; }
+
+/* Listas dentro de cartões no mesmo tamanho do texto (estavam em 16 px) */
+.app-shell .card ul, .app-shell .card ol { margin: 10px 0; padding-left: 18px; }
+.app-shell .card li { font-size: 12px; line-height: 1.7; color: var(--muted); }
+.app-shell .voice-days label { font-size: 12px; }
+
+/* Paginação: "Anterior" e "Próxima" são botões com texto; a caixa fixa de 27 px fazia o texto vazar por cima do vizinho */
+.app-shell .pagination .btn:not(.icon) { width: auto; height: auto; min-height: 32px; padding: 6px 14px; }
+.app-shell .pagination > div { gap: 10px; }
+.app-shell .pagination span { margin-right: 0; }
+
+/* Rótulo solto no cartão (sem form/grid em volta): era inline e o select dentro dele vazava por cima do botão seguinte */
+.app-shell .card > label { display: grid; gap: 8px; margin-top: 14px; font-size: 12px; color: #91a6c5; }
+.app-shell .card > label + .btn, .app-shell .card > .btn { margin-top: 12px; }

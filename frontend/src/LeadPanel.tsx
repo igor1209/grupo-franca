@@ -1,0 +1,41 @@
+import {useEffect} from 'react';
+import {IconX as X} from '@tabler/icons-react';
+import {Button,Temperature} from './components';
+import {ContactNotes,whatsappLink} from './Sections';
+import {SecretNote} from './SecretNote';
+import {can,type Action,type Lead,type State} from './types';
+
+function Row({label,children}:{label:string;children:React.ReactNode}){
+  return <div className="panel-row"><span className="panel-label">{label}</span><span className="panel-value">{children}</span></div>;
+}
+
+/** Ficha do contato em painel lateral de 400 px (não bloqueia a lista), como no Twenty. */
+export function LeadPanel({lead,state,manager,act,busy,edit,remove,close}:{lead:Lead;state:State;manager:boolean;act:Action;busy:boolean;edit:(l:Lead)=>void;remove:(l:Lead)=>void;close:()=>void}){
+  useEffect(()=>{const key=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]'))close();};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[close]);
+  const stage=state.team?.stages[lead.id],stageLabel=lead.blocked?'Não contatar':state.team?.stage_labels[stage||'']||state.phases[lead.phase]||'';
+  const owner=state.workspace.meta[lead.id]?.owner||state.user?.name||'';
+  const link=!lead.blocked&&whatsappLink(lead.contact);
+  return <aside className="side-panel" aria-label="Ficha do contato">
+    <header className="panel-head"><h2>{lead.name||lead.company}</h2><Button variant="icon" title="Fechar ficha" onClick={close}><X size={16}/></Button></header>
+    <div className="panel-body">
+      <section><h3>Contato</h3>
+        <Row label="Empresa">{lead.company||'—'}</Row>
+        <Row label="Telefone">{lead.contact||'—'}</Row>
+        <Row label="Origem">{lead.origin}{lead.target?` · ${lead.target}`:''}</Row>
+        <Row label="Responsável">{owner||'—'}</Row>
+      </section>
+      <section><h3>Funil</h3>
+        <Row label="Etapa"><span className="status neutral" data-tone={lead.blocked?'lost':stage}>{stageLabel}</span></Row>
+        <Row label="Temperatura"><Temperature value={state.lead_temperature?.[lead.id]??''}/>{!state.lead_temperature?.[lead.id]&&'—'}</Row>
+      </section>
+      <section><h3>Necessidade</h3><p>{lead.need||'Sem necessidade registrada.'}</p>{lead.blocked?<p>Contato em Não contatar.</p>:null}</section>
+      <div className="gf-actions">
+        {link&&<a className="btn primary" href={link} target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>}
+        {can(state,'edit')&&<Button onClick={()=>edit(lead)}>Editar cadastro</Button>}
+        {manager&&<Button variant="danger-text" onClick={()=>remove(lead)}>Excluir contato</Button>}
+      </div>
+      {can(state,'edit')?<ContactNotes key={lead.id} lead={lead} act={act} busy={busy}/>:<p>{lead.notes||'Sem notas.'}</p>}
+      {can(state,'edit')&&<SecretNote key={'s'+lead.id} lead={lead} state={state} act={act} busy={busy}/>}
+    </div>
+  </aside>;
+}

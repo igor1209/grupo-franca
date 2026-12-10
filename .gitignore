@@ -1,0 +1,28 @@
+# Local credentials and personal data must not enter a future repository.
+.env
+.env.*
+!.env.example
+!.env.voice.example
+private/
+*.sqlite
+*.sqlite3
+*.db
+*.key
+*.pem
+backup_local/
+diagnostics/*.log
+diagnostics/auditoria-*.txt
+diagnostics/pentest-*.txt
+diagnostics/npm_audit_offline*.json
+diagnostics/microfone_resultado.json
+
+# Reproducible outputs and local runtimes.
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+frontend/node_modules/
+whatsapp_bridge/node_modules/
+frontend/dist/
+backups/
+graphify-out/

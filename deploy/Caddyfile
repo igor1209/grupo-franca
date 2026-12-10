@@ -1,0 +1,16 @@
+# Proxy HTTPS do Grupo França (Caddy). Exemplo para revisão: não foi publicado nem executado.
+# 1) Troque crm.seu-dominio.example pelo domínio real e use o mesmo valor em GF_PUBLIC_ORIGIN.
+# 2) O Caddy emite e renova o certificado sozinho (as portas 80 e 443 precisam estar abertas).
+
+crm.seu-dominio.example {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8780
+}
+
+# FASE 2 (telefonia): só descomente depois de autorizar o teste de ligação.
+# A entrada pública expõe SOMENTE os caminhos assinados da Twilio; o painel nunca sai por aqui.
+# voz.seu-dominio.example {
+# 	@voice path /twilio/status/* /twilio/answer/* /twilio/media/*
+# 	reverse_proxy @voice 127.0.0.1:8781
+# 	respond 404
+# }

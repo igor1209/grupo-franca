@@ -1,0 +1,24 @@
+.voice-section{display:grid;gap:18px;margin-top:18px}
+.voice-section .work-pad{padding:24px}
+.voice-section h2{font-size:17px;margin:0 0 16px}
+.voice-section h3{font-size:14px;margin-top:24px}
+.voice-section p,.voice-caption{line-height:1.6;color:var(--muted,#aaa)}
+.voice-notice{padding:15px 18px;border:1px solid #333;border-radius:8px;background:#141414}
+.voice-filters,.voice-heading,.voice-days,.voice-campaign{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.voice-filters label{flex:1;min-width:150px}
+.voice-heading{justify-content:space-between;margin-bottom:16px}
+.voice-check{display:flex!important;align-items:center;gap:10px;margin:16px 0}
+.voice-check input{width:auto!important;min-height:18px;accent-color:#ddd}
+.voice-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;border:1px solid #303030;border-radius:9px;overflow:hidden;background:#303030}
+.voice-metrics>div{display:grid;gap:8px;padding:20px;background:#111}
+.voice-metrics b{font-size:26px;font-weight:500}.voice-metrics span{color:#aaa;font-size:12px}
+.voice-list{max-height:320px;overflow:auto}.voice-list>div{display:grid;gap:6px;padding:12px 0;border-bottom:1px solid #333}
+.voice-facts{display:grid;grid-template-columns:1fr 2fr;gap:10px}.voice-facts dt{color:#aaa}.voice-facts dd{margin:0}
+.voice-pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.voice-evidence{border-left:2px solid #555;padding:10px 16px;margin:12px 0}.voice-evidence p{margin:5px 0}.voice-evidence blockquote{margin:8px 0;color:#bbb}
+.voice-campaign{justify-content:space-between;padding:16px 0;border-bottom:1px solid #333}
+.voice-section details>summary{cursor:pointer;font-size:15px;margin-bottom:16px}
+.voice-section table small{display:block;max-width:350px;margin-top:5px;color:#999;white-space:normal}
+.voice-section fieldset{border:1px solid #333;border-radius:6px}
+.voice-section form{display:grid;gap:14px}.voice-section form label{display:grid;gap:8px}
+@media(max-width:800px){.voice-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.voice-facts{grid-template-columns:1fr}.voice-facts dd{margin-bottom:8px}}

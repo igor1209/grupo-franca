@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<title>Diagnóstico local de áudio</title>
+<pre id="result">Aguardando microfone</pre>
+<script>
+(async () => {
+  const result = document.querySelector('#result');
+  let stream, context, source, analyser, capture, mute;
+  const report = {secure: isSecureContext, mediaDevices: !!navigator.mediaDevices?.getUserMedia};
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({audio: {
+      channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true}});
+    const track = stream.getAudioTracks()[0];
+    report.trackBefore = track?.readyState;
+    report.trackSettings = {sampleRate: track?.getSettings().sampleRate ?? null,
+      channelCount: track?.getSettings().channelCount ?? null};
+    context = new AudioContext();
+    await context.resume();
+    report.contextState = context.state;
+    report.contextSampleRate = context.sampleRate;
+    await context.audioWorklet.addModule('/voice-capture.js');
+    source = context.createMediaStreamSource(stream);
+    analyser = context.createAnalyser();
+    capture = new AudioWorkletNode(context, 'gf-voice-capture', {processorOptions: {targetSampleRate: 24000}});
+    mute = context.createGain(); mute.gain.value = 0;
+    source.connect(analyser); source.connect(capture); capture.connect(mute); mute.connect(context.destination);
+    report.sameContext = source.context === analyser.context && analyser.context === capture.context && capture.context === mute.context;
+    let pcmChunks = 0, maximumPcmRms = 0;
+    capture.port.onmessage = ({data}) => {
+      pcmChunks++;
+      const values = new Int16Array(data);
+      const rms = Math.sqrt(values.reduce((sum, value) => sum + value * value, 0) / values.length) / 32768;
+      maximumPcmRms = Math.max(maximumPcmRms, rms);
+    };
+    const data = new Float32Array(analyser.fftSize);
+    let maximumRms = 0;
+    for (let index = 0; index < 30; index++) {
+      await new Promise(resolve => setTimeout(resolve, 200));
+      analyser.getFloatTimeDomainData(data);
+      const rms = Math.sqrt(data.reduce((sum, sample) => sum + sample * sample, 0) / data.length);
+      maximumRms = Math.max(maximumRms, rms);
+    }
+    report.maximumRms = Number(maximumRms.toFixed(6));
+    report.pcmChunks = pcmChunks;
+    report.maximumPcmRms = Number(maximumPcmRms.toFixed(6));
+    report.trackDuring = track.readyState;
+  } catch (error) {
+    report.error = {name: error?.name, message: error?.message};
+  } finally {
+    capture?.port.close(); capture?.disconnect(); analyser?.disconnect(); source?.disconnect(); mute?.disconnect();
+    stream?.getTracks().forEach(track => track.stop());
+    if (context?.state !== 'closed') await context?.close();
+    report.trackAfter = stream?.getAudioTracks()[0]?.readyState;
+    report.contextAfter = context?.state;
+    result.textContent = JSON.stringify(report);
+    try { await fetch('/report', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(report)}); }
+    catch { /* The local result remains visible if reporting is unavailable. */ }
+  }
+})();
+</script>
+</html>
