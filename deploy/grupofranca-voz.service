@@ -1,0 +1,14 @@
+# Entrada pública de voz (porta 8781). Exemplo para revisão: não foi instalado nem executado.
+[Unit]
+Description=Grupo França · entrada de voz (Twilio)
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/grupo-franca
+EnvironmentFile=%h/.config/grupofranca/voz.env
+ExecStart=%h/grupo-franca/.venv/bin/python iniciar.py --publica
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

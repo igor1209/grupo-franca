@@ -1,0 +1,22 @@
+# Serviço systemd do painel (FASE 1). Exemplo para revisão: não foi instalado nem executado.
+[Unit]
+Description=Grupo França · painel comercial
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=grupofranca
+Group=grupofranca
+WorkingDirectory=/opt/grupofranca/app
+EnvironmentFile=/etc/grupofranca/painel.env
+ExecStart=/opt/grupofranca/venv/bin/python iniciar.py
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/grupofranca
+
+[Install]
+WantedBy=multi-user.target

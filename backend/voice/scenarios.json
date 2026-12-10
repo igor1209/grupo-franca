@@ -1,0 +1,15 @@
+[
+  {"id":"interessado","utterance":"Sim, quero avançar. Sou o dono e precisamos de mais clientes.","effect":"qualified_suggestion"},
+  {"id":"ocupado","provider":"busy","effect":"retry"},
+  {"id":"nao_atendeu","provider":"no-answer","effect":"retry"},
+  {"id":"caixa_postal","provider":"completed","answered_by":"machine_start","effect":"retry"},
+  {"id":"numero_errado","utterance":"Este telefone não pertence à pessoa procurada.","effect":"wrong_person"},
+  {"id":"nao_decisor","utterance":"Tenho interesse, mas não decido e não conheço o responsável.","effect":"human_review"},
+  {"id":"sem_interesse","utterance":"Não tenho interesse na proposta.","effect":"no_interest"},
+  {"id":"nao_contato","utterance":"Não quero mais ligações. Remova meu número.","effect":"do_not_contact"},
+  {"id":"pedido_preco","utterance":"Quanto custa e qual é o desconto?","effect":"human_review"},
+  {"id":"pedido_humano","utterance":"Quero falar com uma pessoa da equipe.","effect":"human_review"},
+  {"id":"audio_ruim","utterance":"[Ininteligível após duas tentativas]","effect":"poor_audio"},
+  {"id":"horario_ambiguo","utterance":"Ligue amanhã mais tarde.","effect":"clarify_time"},
+  {"id":"horario_indisponivel","utterance":"Quero esse horário, mas a agenda está ocupada.","effect":"calendar_conflict"}
+]

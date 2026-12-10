@@ -1,0 +1,42 @@
+.sidebar .brand {background:transparent!important;border:0;padding:0 16px 20px;}
+.sidebar .official-logo,.official-logo {background:transparent!important;mix-blend-mode:screen;}
+.sidebar nav .nav-submenu {margin:0 0 8px 20px;padding-left:10px;border-left:1px solid #35353a;}
+.sidebar nav .nav-submenu button {height:34px;font-size:12px;margin:2px 0;padding-left:12px;}
+.sidebar nav .group-selected {outline:1px solid var(--blue);outline-offset:-1px;}
+.sidebar nav .nav-group>button>svg:last-child {margin-left:auto;transition:transform .15s;}
+.sidebar nav .chevron-open {transform:rotate(180deg);}
+.channel-contact {display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 0;border-bottom:1px solid #29292e;}
+.channel-contact:last-child {border-bottom:0;}
+.channel-contact b,.channel-contact small {display:block;}
+.channel-contact small {margin-top:5px;}
+a.btn {text-decoration:none;}
+@media(max-width:760px){.channel-contact {flex-wrap:wrap;}}
+
+/* Tabler (mesma biblioteca do Twenty): traço 1,6 padrão */
+.tabler-icon{stroke-width:1.6}
+
+/* Toque no celular: controles avulsos com no mínimo 40 px (WCAG 2.2 pede 24 px; a grade da Agenda fica com 30 px porque a posição dos eventos depende dessa altura) */
+@media (max-width: 760px) {
+  .app-shell main select,
+  .app-shell main button.btn,
+  .app-shell main button.btn.text,
+  .app-shell main button.btn.icon,
+  .app-shell main input:not([type="checkbox"]):not([type="radio"]) { min-height: 40px; height: auto; }
+  .app-shell main button.btn.icon,
+  .app-shell main .pagination button.btn.icon { width: 40px; height: 40px; min-height: 40px; }
+  .app-shell main .pagination button.btn:not(.icon) { width: auto; height: auto; min-height: 40px; }
+  .app-shell main input[type="checkbox"],
+  .app-shell main input[type="radio"] { width: 24px; height: 24px; flex: 0 0 24px; }
+  .app-shell main button:not(.calendar-slot):not(.btn) { min-height: 32px; min-width: 32px; }
+  .app-shell .sidebar nav button { height: 40px; min-height: 40px; }
+  .app-shell .side-panel .btn { min-height: 40px; height: auto; }
+  .app-shell .toolbar.work-filter select,
+  .app-shell .toolbar.work-filter label.search,
+  .app-shell .sales-lead select { min-height: 40px; height: 40px; }
+  .app-shell .row-actions .btn { min-height: 40px; height: 40px; }
+  .app-shell .row-actions .btn.icon { width: 40px; height: 40px; min-height: 40px; }
+}
+
+/* Ação destrutiva confirmada (ex.: excluir contato) */
+[data-theme="dark"] .btn.danger{background:#d5636a;border-color:#d5636a;color:#fff}
+[data-theme="dark"] .btn.danger:hover:not(:disabled){background:#c4474f;border-color:#c4474f}

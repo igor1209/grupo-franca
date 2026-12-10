@@ -1,0 +1,83 @@
+let token = "";
+export async function api<T>(path: string, data?: unknown): Promise<T> {
+  let response: Response;
+  // O servidor processa uma ação por vez e responde 409 quando há outra em andamento (ex.: a tela
+  // dispara duas leituras ao abrir). Repete até 3 vezes em vez de mostrar erro ao usuário.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      response = await fetch(path, {
+        method: data ? "POST" : "GET",
+        headers: { "Content-Type": "application/json", "X-SDR-Token": token },
+        body: data ? JSON.stringify(data) : undefined,
+      });
+    } catch {
+      throw new Error("Sem conexão com o servidor. Verifique se o sistema está em execução e tente novamente.");
+    }
+    if (response.status !== 409 || attempt >= 3) break;
+    await new Promise((resolve) => setTimeout(resolve, 300));
+  }
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error("Não foi possível falar com o servidor. Tente novamente em instantes.");
+  }
+  if ((response.status === 401 ||
+       (response.status === 403 && result.error === "Sessão expirada. Atualize a página.")) &&
+      !path.startsWith("/api/auth/"))
+    window.dispatchEvent(new Event("gf-session-expired"));
+  if (!response.ok)
+    throw new Error(
+      result.error ||
+        result.detail?.[0]?.msg ||
+        "Não foi possível concluir a operação.",
+    );
+  return result;
+}
+export async function connect() {
+  const session = await api<import("./types").Session>("/api/session");
+  token = session.token;
+  return session;
+}
+export function csv(name: string, headers: string[], rows: unknown[][]) {
+  const safe = (value: unknown) => {
+    let v = String(value ?? "");
+    if (/^[=+@\-\t\r]/.test(v)) v = "'" + v;
+    return '"' + v.replace(/"/g, '""') + '"';
+  };
+  const url = URL.createObjectURL(
+    new Blob(
+      [
+        "\ufeff" +
+          [headers, ...rows].map((row) => row.map(safe).join(";")).join("\r\n"),
+      ],
+      { type: "text/csv;charset=utf-8" },
+    ),
+  );
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+export function date(value: string) {
+  if (!value) return "Sem data";
+  return new Date(value).toLocaleString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+export function initials(value: string) {
+  return (
+    value
+      .split(" ")
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((v) => v[0])
+      .join("")
+      .toUpperCase() || "GF"
+  );
+}

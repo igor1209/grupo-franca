@@ -1,0 +1,29 @@
+# Serviço de USUÁRIO do systemd para rodar o CRM no seu computador (caminho sem VPS).
+# Exemplo para revisão: não foi instalado nem executado.
+[Unit]
+Description=Grupo França · painel comercial (local)
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/grupo-franca
+Environment=GF_SDR_DATA_DIR=%h/GrupoFrancaSDR
+Environment=GF_PUBLIC_ORIGIN=https://SEU-COMPUTADOR.NOME-DA-REDE.ts.net
+Environment=BROWSER=true
+# Opcional: mesmo arquivo de segredos da voz (o painel precisa ver a trava e as credenciais).
+EnvironmentFile=-%h/.config/grupofranca/voz.env
+ExecStart=%h/grupo-franca/.venv/bin/python iniciar.py
+Restart=on-failure
+RestartSec=5
+# Restrições (10/12/2026): sistema só leitura, escrita só na pasta pessoal, /tmp próprio, sem ganho de privilégio.
+NoNewPrivileges=yes
+UMask=0077
+ProtectSystem=strict
+ReadWritePaths=%h
+PrivateTmp=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=default.target

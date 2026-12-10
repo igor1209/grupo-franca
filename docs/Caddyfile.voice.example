@@ -1,0 +1,7 @@
+# Exemplo para revisão pelo administrador. Não foi publicado ou executado.
+# Substitua o domínio e use a mesma origem em GF_VOICE_PUBLIC_URL.
+voz.seu-dominio.example {
+    @voice path /twilio/status/* /twilio/answer/* /twilio/media/*
+    reverse_proxy @voice 127.0.0.1:8781
+    respond 404
+}

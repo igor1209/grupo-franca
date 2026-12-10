@@ -1,0 +1,12 @@
+# Versões em que os testes rodaram (pacotes do Kali via --system-site-packages + .venv), 10/12/2026.
+fastapi==0.165.0
+httpx==0.29.0
+argon2-cffi==25.1.0
+pyotp==2.9.0
+uvicorn==0.53.0
+cryptography==50.0.0
+twilio==9.4.1
+websockets==17.1
+phonenumbers==8.12.57
+tzdata==2026.6
+sqlcipher3-binary==0.6.0

@@ -1,0 +1,8 @@
+[Unit]
+Description=Grupo França · retenção LGPD (apaga contatos sem atividade há 18 meses)
+[Service]
+Type=oneshot
+WorkingDirectory=%h/grupo-franca
+Environment=GF_SDR_DATA_DIR=%h/GrupoFrancaSDR
+# Prazo: 18 meses (ajuste --meses). Os backups .gpg somem 14 dias depois.
+ExecStart=%h/grupo-franca/.venv/bin/python -W ignore ferramentas.py reter-dados --meses 18 --apagar
