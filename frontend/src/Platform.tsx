@@ -949,9 +949,6 @@ const connectionFields: Record<string, string> = {
   GF_IMAP_HOST: "Servidor IMAP",
   GF_IMAP_PORT: "Porta IMAP (993)",
   GF_IMAP_FOLDER: "Pasta IMAP (INBOX)",
-  GF_GOOGLE_CLIENT_ID: "Google OAuth · Client ID",
-  GF_GOOGLE_CLIENT_SECRET: "Google OAuth · Client secret",
-  GF_GOOGLE_REFRESH_TOKEN: "Google OAuth · Refresh token",
   GF_GOOGLE_CALENDAR_ID: "Google · ID da agenda (primary)",
 };
 export function Integrations({ state, act, busy, notify }: Props) {
@@ -965,7 +962,6 @@ export function Integrations({ state, act, busy, notify }: Props) {
     [body, setBody] = useState(""),
     [review, setReview] = useState<Letter | null>(null),
     [auto, setAuto] = useState(false),
-    [oauthUrl, setOauthUrl] = useState(""),
     [startReal, setStartReal] = useState(false),
     [automationReview, setAutomationReview] = useState(false),
     [autoLimit, setAutoLimit] = useState(
@@ -1097,27 +1093,7 @@ export function Integrations({ state, act, busy, notify }: Props) {
               Limpar credenciais da sessão
             </Button>
           </div>
-          <div className="gf-actions">
-            <Button
-              disabled={busy}
-              onClick={async () => {
-                const result = await act({ action: "gf_google_authorize" });
-                if (result) setOauthUrl(String(result.url));
-              }}
-            >
-              Preparar autorização Google
-            </Button>
-            {oauthUrl && (
-              <a
-                className="btn primary"
-                href={oauthUrl}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Autorizar Google Calendar
-              </a>
-            )}
-          </div>
+          <p>Google Agenda: cada pessoa conecta a própria agenda em Agenda → Configurações.</p>
           <div className="gf-status-grid">
             {(["smtp", "imap", "google"] as const).map((kind) => (
               <article className="gf-connection" key={kind}>

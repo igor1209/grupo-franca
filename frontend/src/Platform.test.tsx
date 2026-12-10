@@ -272,3 +272,12 @@ it("pede confirmação antes de cancelar rascunho e remover resposta aprovada", 
   fireEvent.click(screen.getByRole("button", { name: "Remover resposta aprovada" }));
   await waitFor(() => expect(act).toHaveBeenCalledWith({ action: "gf_knowledge", remove: 3 }));
 });
+it("conecta o Google só pela Agenda, sem token manual em Integrações", () => {
+  render(<Integrations {...props()} state={fixture()} act={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", { name: "Configurar conexões" }));
+  expect(screen.getByLabelText(/ID da agenda/)).toBeTruthy();
+  expect(screen.queryByLabelText(/Refresh token/)).toBeNull();
+  expect(screen.queryByLabelText(/Client secret/)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Preparar autorização Google" })).toBeNull();
+  expect(screen.getByText(/Agenda → Configurações/)).toBeTruthy();
+});
