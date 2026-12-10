@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import {IconLogin as LogIn,IconShieldCheck as ShieldCheck} from '@tabler/icons-react';
 import { Brand, Button } from "./components";
-import { api, connect } from "./api";
+import { api, connect, text } from "./api";
 import type { Session } from "./types";
 
 export function Access({
@@ -14,7 +14,9 @@ export function Access({
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [mfa, setMfa] = useState<{setup:boolean;secret?:string;codes?:string[]}|null>(
-      session.mfa_pending?{setup:Boolean(session.mfa_setup)}:null);
+      session.mfa_pending?{setup:Boolean(session.mfa_setup)}:null),
+    [kept, setKept] = useState(false),
+    [copied, setCopied] = useState(false);
   const change = Boolean(session.user?.must_change),
     setup = session.setup_required;
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -83,7 +85,12 @@ export function Access({
           {mfa.codes ? <>
             <p>Guarde estes códigos de recuperação em local seguro. Cada código funciona uma única vez e não será mostrado novamente.</p>
             <ul>{mfa.codes.map(code=><li key={code}><code>{code}</code></li>)}</ul>
-            <Button variant="primary full-width" onClick={async()=>onReady(await connect())}>Guardei os códigos; continuar</Button>
+            <div className="gf-actions">
+              <Button onClick={()=>void navigator.clipboard?.writeText(mfa.codes!.join("\n")).then(()=>setCopied(true),()=>setError("Não foi possível copiar; use Baixar códigos."))}>{copied?"Copiados":"Copiar códigos"}</Button>
+              <Button onClick={()=>text("codigos-recuperacao.txt",mfa.codes!.join("\n"))}>Baixar códigos</Button>
+            </div>
+            <label className="work-check"><input type="checkbox" checked={kept} onChange={e=>setKept(e.target.checked)}/>Guardei os códigos em local seguro</label>
+            <Button variant="primary full-width" disabled={!kept} onClick={async()=>onReady(await connect())}>Guardei os códigos; continuar</Button>
           </> : <>
             {mfa.setup && !mfa.secret && <Button variant="primary full-width" disabled={busy} onClick={startMfa}>Preparar aplicativo autenticador</Button>}
             {mfa.secret && <p>Adicione uma conta no aplicativo autenticador com a chave: <code>{mfa.secret}</code>. Não compartilhe essa chave.</p>}
@@ -93,6 +100,11 @@ export function Access({
               </label>
               <Button type="submit" variant="primary full-width" disabled={busy}>{busy?"Verificando…":"Confirmar código"}</Button>
             </form>}
+            <Button variant="text" disabled={busy} onClick={async()=>{
+              setError("");
+              try{await api("/api/auth/logout",{});setMfa(null);onReady(await connect());}
+              catch(e){setError(e instanceof Error?e.message:"Não foi possível voltar ao login.");}
+            }}>Voltar ao login</Button>
           </>}
           {error && <p role="alert" className="gf-error">{error}</p>}
         </> : <form onSubmit={submit}>

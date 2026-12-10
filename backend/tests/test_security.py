@@ -233,6 +233,18 @@ class HTTPSecurityTests(unittest.TestCase):
             self.assertIsNone(self.client.get('/api/session').json()['user'])
             self.assertEqual(self.client.post('/api/auth/mfa-start',json={},headers=headers).status_code,200)
 
+    def test_leaving_the_mfa_screen_drops_the_pending_challenge(self):
+        """"Voltar ao login" na tela do código: o desafio pendente some, no cookie e no banco."""
+        mfa_key=base64.urlsafe_b64encode(bytes(range(32))).decode()
+        headers={'X-SDR-Token':self.token}
+        with patch.dict(os.environ,{'GF_SECURITY_MFA_KEY':mfa_key}):
+            self.client.post('/api/auth/setup',json={'password':'Safe.Manager.Password.2030'},headers=headers)
+            self.assertTrue(self.client.get('/api/session').json().get('mfa_pending'))
+            self.assertEqual(self.client.post('/api/auth/logout',json={},headers=headers).status_code,200)
+            self.assertFalse(self.client.get('/api/session').json().get('mfa_pending'))
+            with sqlite3.connect(self.base/'sdr.sqlite3') as db:
+                self.assertEqual(db.execute('SELECT count(*) FROM team_mfa_challenges').fetchone()[0],0)
+
     def test_seller_also_needs_mfa_and_can_replace_device(self):
         mfa_key=base64.urlsafe_b64encode(bytes(range(32))).decode()
         headers={'X-SDR-Token':self.token}
