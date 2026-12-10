@@ -233,8 +233,11 @@ def authentication(operation: str, data: dict, request: Request):
         elif operation=='logout':
             with store.db:
                 store.db.execute('DELETE FROM team_sessions WHERE token=?',(hashlib.sha256(request.cookies.get('gf_session','').encode()).hexdigest(),))
+                # Sair da tela do código também descarta o desafio MFA pendente.
+                store.db.execute('DELETE FROM team_mfa_challenges WHERE token=?',(hashlib.sha256(request.cookies.get('gf_mfa','').encode()).hexdigest(),))
             response=JSONResponse({'ok':True})
             response.delete_cookie('gf_session',path='/')
+            response.delete_cookie('gf_mfa',path='/')
             security_event('logout','success',request)
             return response
         elif operation=='password':
