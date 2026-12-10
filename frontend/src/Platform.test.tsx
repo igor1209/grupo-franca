@@ -254,3 +254,21 @@ it("mostra carregamento e oferece tentar de novo quando a análise falha", async
   await screen.findByText("Contatos com envio real");
   expect(screen.queryByRole("button", { name: "Tentar de novo" })).toBeNull();
 });
+it("pede confirmação antes de cancelar rascunho e remover resposta aprovada", async () => {
+  const state = fixture() as State & { commercial: { mail: unknown[]; knowledge: unknown[] } };
+  state.commercial.mail = [{ id: "out1", lead_id: 1, direction: "out", recipient: "ana@example.test", subject: "A", body: "B", mode: "manual", status: "draft", error: "", created: state.now }];
+  state.commercial.knowledge = [{ id: 3, question: "Preço?", answer: "Depende do escopo." }];
+  const act = vi.fn(async (_data: Record<string, unknown>) => ({ ok: true }));
+  const ask = vi.fn(() => false);
+  vi.stubGlobal("confirm", ask);
+  const mail = render(<Integrations {...props()} state={state} act={act} />);
+  fireEvent.click(screen.getByRole("button", { name: "Cancelar rascunho" }));
+  mail.unmount();
+  render(<FrancaAI {...props()} state={state} act={act} />);
+  fireEvent.click(screen.getByRole("button", { name: "Remover resposta aprovada" }));
+  expect(ask).toHaveBeenCalledTimes(2);
+  expect(act.mock.calls.some(([d]) => d.action === "gf_mail_cancel" || d.remove)).toBe(false);
+  ask.mockReturnValue(true);
+  fireEvent.click(screen.getByRole("button", { name: "Remover resposta aprovada" }));
+  await waitFor(() => expect(act).toHaveBeenCalledWith({ action: "gf_knowledge", remove: 3 }));
+});
