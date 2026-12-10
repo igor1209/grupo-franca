@@ -1,0 +1,16 @@
+# Atualizações semanais de dependências, agrupadas num PR por ecossistema. O CI precisa passar antes do merge.
+# whatsapp_bridge fica de fora: atualizar exige teste com WhatsApp real (os alertas de segurança continuam ativos).
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /
+    schedule: {interval: weekly}
+    groups: {python: {patterns: ["*"]}}
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: {interval: weekly}
+    groups: {frontend: {patterns: ["*"]}}
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: weekly}
+    groups: {actions: {patterns: ["*"]}}
