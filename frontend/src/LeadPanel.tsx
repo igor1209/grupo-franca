@@ -1,5 +1,6 @@
 import {useEffect} from 'react';
 import {IconX as X} from '@tabler/icons-react';
+import {json} from './api';
 import {Button,Temperature} from './components';
 import {ContactNotes,whatsappLink} from './Sections';
 import {SecretNote} from './SecretNote';
@@ -32,6 +33,7 @@ export function LeadPanel({lead,state,manager,act,busy,edit,remove,close}:{lead:
       <div className="gf-actions">
         {link&&<a className="btn primary" href={link} target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>}
         {can(state,'edit')&&<Button onClick={()=>edit(lead)}>Editar cadastro</Button>}
+        {manager&&<Button disabled={busy} onClick={async()=>{const data=await act({action:'gf_lead_export',id:lead.id});if(data)json(`contato-${lead.id}-dados.json`,data);}}>Exportar dados</Button>}
         {manager&&<Button variant="danger-text" onClick={()=>remove(lead)}>Excluir contato</Button>}
       </div>
       {can(state,'edit')?<ContactNotes key={lead.id} lead={lead} act={act} busy={busy}/>:<p>{lead.notes||'Sem notas.'}</p>}

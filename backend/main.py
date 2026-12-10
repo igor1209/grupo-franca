@@ -370,6 +370,8 @@ def action(data: dict, request: Request):
             store.assign(lid,int(data.get('user_id',0)))
             store.audit(user,kind,lid,{'user_id':data['user_id']})
             return {'ok':True}
+        if kind=='gf_lead_export':
+            return store.export_lead(user,int(data.get('id') or 0))
         if kind=='gf_lead_delete':
             if data.get('confirm') is not True: raise ValueError('Confirme a exclusão para continuar.')
             return store.delete_lead(user,int(data.get('id') or 0))

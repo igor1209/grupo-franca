@@ -88,6 +88,21 @@ it('retains assistant settings across pages and uses a fixed dark theme',async()
  await userEvent.click(nav.getByRole('button',{name:'Assistente'}));
  expect((screen.getByLabelText('Início do atendimento') as HTMLInputElement).value).toBe('8');
 });
+it('gerente baixa os dados de um contato em JSON (LGPD)',async()=>{
+ const {calls}=setup();render(<App/>);await screen.findByRole('heading',{name:'Visão geral'});
+ const create=vi.fn(()=>'blob:x');vi.stubGlobal('URL',Object.assign(URL,{createObjectURL:create,revokeObjectURL:vi.fn()}));
+ const click=vi.spyOn(HTMLAnchorElement.prototype,'click').mockImplementation(()=>{});
+ await userEvent.click(screen.getByRole('button',{name:'Novo contato'}));
+ await userEvent.type(screen.getByLabelText('Nome',{exact:true}),'Ana');
+ await userEvent.type(screen.getByLabelText('Telefone / contato'),'11987654321');
+ await userEvent.click(screen.getByRole('button',{name:'Salvar contato'}));
+ await screen.findByRole('heading',{name:'Ana'});
+ await userEvent.click(screen.getByRole('button',{name:'Exportar dados'}));
+ await waitFor(()=>expect(calls.filter(c=>c.action==='gf_lead_export')).toEqual([{action:'gf_lead_export',id:1}]));
+ expect(create).toHaveBeenCalled();
+ expect(click).toHaveBeenCalled();
+ click.mockRestore();
+});
 it('exclui de vez um contato só depois da confirmação destrutiva',async()=>{
  const {calls}=setup();render(<App/>);await screen.findByRole('heading',{name:'Visão geral'});
  await userEvent.click(screen.getByRole('button',{name:'Novo contato'}));
