@@ -47,8 +47,8 @@ def connect(path, **kwargs):
 
 
 def _tables(db, schema='main'):
-    names = [r[0] for r in db.execute(f"SELECT name FROM {schema}.sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]
-    return {n: db.execute(f'SELECT count(*) FROM {schema}."{n}"').fetchone()[0] for n in names}
+    names = [r[0] for r in db.execute(f"SELECT name FROM {schema}.sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]  # noqa: S608
+    return {n: db.execute(f'SELECT count(*) FROM {schema}."{n}"').fetchone()[0] for n in names}  # noqa: S608
 
 
 def _export(db, target, target_key):

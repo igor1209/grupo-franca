@@ -39,7 +39,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 def http_json(url, method='GET', body=None, headers=None, form=False):
     encoded = None if body is None else (urllib.parse.urlencode(body).encode() if form else json.dumps(body).encode())
-    request = urllib.request.Request(url, data=encoded, method=method, headers={
+    request = urllib.request.Request(url, data=encoded, method=method, headers={  # noqa: S310
         'Content-Type': 'application/x-www-form-urlencoded' if form else 'application/json', **(headers or {})})
     try:
         with urllib.request.build_opener(NoRedirect()).open(request, timeout=25) as response:
@@ -223,7 +223,7 @@ class Mail:
         except Exception:
             try:
                 connection.logout()
-            except Exception:
+            except Exception:  # noqa: S110
                 pass
             raise ValueError('Falha na autenticação IMAP ou na abertura da pasta.') from None
 

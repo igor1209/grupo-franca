@@ -34,3 +34,17 @@ jobs:
       - run: npm ci
       - run: node node_modules/typescript/bin/tsc --noEmit --noUnusedLocals
       - run: node node_modules/vitest/vitest.mjs run
+  seguranca:
+    # Regras de segurança do código (ruff.toml) e dependências com falha conhecida.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - run: pip install ruff==0.17.7 pip-audit==2.10.1
+      - run: ruff check .
+      - run: pip-audit -r requirements.txt
+      - run: npm audit --omit=dev --audit-level=high
+        working-directory: frontend

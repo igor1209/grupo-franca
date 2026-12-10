@@ -103,7 +103,7 @@ def audit(db, agent, action, lead_id, detail, result):
 # --- leitura -----------------------------------------------------------------------------------
 
 def fact_count(db, lid):
-    return db.execute('SELECT count(*) FROM gf_lead_info WHERE lead_id=? AND ' + FACTS_SQL, (lid,)).fetchone()[0]
+    return db.execute('SELECT count(*) FROM gf_lead_info WHERE lead_id=? AND ' + FACTS_SQL, (lid,)).fetchone()[0]  # noqa: S608
 
 
 def base(db, lid):
@@ -115,7 +115,7 @@ def official_map(db, ids):
     ids = sorted(ids)
     if not ids:
         return {}
-    rows = db.execute('SELECT lead_id,valor FROM gf_lead_temperature WHERE lead_id IN (%s)' % ','.join('?' * len(ids)), ids)
+    rows = db.execute('SELECT lead_id,valor FROM gf_lead_temperature WHERE lead_id IN (%s)' % ','.join('?' * len(ids)), ids)  # noqa: S608
     return {r[0]: r[1] for r in rows}
 
 
@@ -133,7 +133,7 @@ def lead_view(db, lid, with_facts):
             'temperatura_base': {'valor': valor, 'fatos_contados': n}}
     if with_facts:
         view['fatos'] = [dict(r) for r in db.execute(
-            'SELECT field campo, value valor, created em FROM gf_lead_info WHERE lead_id=? AND ' + FACTS_SQL + ' ORDER BY field', (lid,))]
+            'SELECT field campo, value valor, created em FROM gf_lead_info WHERE lead_id=? AND ' + FACTS_SQL + ' ORDER BY field', (lid,))]  # noqa: S608
         proxima = db.execute("SELECT value FROM gf_lead_info WHERE lead_id=? AND field='next_action'", (lid,)).fetchone()
         view['proxima_acao'] = proxima[0] if proxima else None  # ação futura: fora da contagem
         view['historico'] = [dict(r) for r in db.execute(

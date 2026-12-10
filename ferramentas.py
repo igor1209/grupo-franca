@@ -77,7 +77,7 @@ def process_environment(pid):
 
 def server_pid(port=8780):
     try:
-        result = subprocess.run(["ss", "-ltnp", f"sport = :{port}"],
+        result = subprocess.run(["ss", "-ltnp", f"sport = :{port}"],  # noqa: S603, S607
                                 capture_output=True, text=True, check=True)
     except (OSError, subprocess.CalledProcessError):
         raise SystemExit("Não foi possível consultar a porta local do servidor.") from None
@@ -140,7 +140,7 @@ def diagnose(env, online=False):
     except Exception:
         result["realtime_session"] = "authentication_model_or_network_check_failed"
     try:
-        with urlopen(settings(env)["public_url"] + "/twilio/status/diagnostico", timeout=8) as response:
+        with urlopen(settings(env)["public_url"] + "/twilio/status/diagnostico", timeout=8) as response:  # noqa: S310
             result["public_https_status"] = response.status
     except HTTPError as error:
         result["public_https_status"] = error.code
@@ -370,7 +370,7 @@ PANEL_STATE = ALERT_STATE.with_name("painel-fora.desde")
 def panel_status(url):
     """Código HTTP de /healthz, ou None se nem respondeu."""
     try:
-        with urlopen(f"{url.rstrip('/')}/healthz", timeout=10) as response:
+        with urlopen(f"{url.rstrip('/')}/healthz", timeout=10) as response:  # noqa: S310
             return response.status
     except HTTPError as exc:
         return exc.code

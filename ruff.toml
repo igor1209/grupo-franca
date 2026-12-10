@@ -1,0 +1,10 @@
+# Só regras de segurança (Bandit). O CI barra achados novos.
+# Os antigos foram revisados um a um em 10/12/2026 e marcados com noqa: SQL montado só com nomes fixos
+# ou de lista permitida, urlopen só para endereços fixos ou loopback, try/except/pass só em limpeza.
+extend-exclude = ["whatsapp_bridge", "frontend", "deploy/pentest"]
+
+[lint]
+select = ["S"]
+
+[lint.per-file-ignores]
+"backend/tests/**" = ["S101", "S105", "S106", "S603", "S608"]
