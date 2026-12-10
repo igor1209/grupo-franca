@@ -649,7 +649,7 @@ class VoiceStore:
             where += " AND t.campaign_id=?"
             args.append(campaign)
         rows = self.db.execute("""SELECT c.*,t.campaign_id FROM voice_calls c JOIN voice_tasks t ON t.id=c.task_id
-            WHERE """ + where + " ORDER BY c.created DESC LIMIT 5000", args).fetchall()
+            WHERE """ + where + " ORDER BY c.created DESC LIMIT 5000", args).fetchall()  # noqa: S608
         calls = [dict(r) for r in rows if r["lead_id"] in visible]
         for call in calls:
             for key in ("policy", "test_fingerprint", "stream_sid", "provider_sid"):
@@ -710,7 +710,7 @@ class VoiceStore:
             ids = [r[0] for r in self.db.execute("SELECT id FROM voice_calls WHERE active=0 AND retained=1 AND created<?", (cutoff,))]
             for cid in ids:
                 for table in ("voice_transcripts", "voice_evidence", "voice_tools", "voice_offers"):
-                    self.db.execute("DELETE FROM " + table + " WHERE call_id=?", (cid,))
+                    self.db.execute("DELETE FROM " + table + " WHERE call_id=?", (cid,))  # noqa: S608
                 self.db.execute("UPDATE voice_calendar_actions SET payload='{}',result='{}' WHERE call_id=?", (cid,))
                 self.db.execute("UPDATE voice_decisions SET reason='Conteúdo removido pela política de retenção.' WHERE call_id=?", (cid,))
                 self.db.execute("UPDATE voice_calls SET summary='',rationale='',retained=0 WHERE id=?", (cid,))

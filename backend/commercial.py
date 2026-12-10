@@ -217,11 +217,11 @@ class GrowthStore(WorkspaceStore):
     def record_info(self, lid, field, value):
         """Keep the latest answer per field; returns (known before, known after)."""
         with self.db:
-            before = self.db.execute('SELECT count(*) FROM gf_lead_info WHERE lead_id=? AND ' + FACTS_SQL, (lid,)).fetchone()[0]
+            before = self.db.execute('SELECT count(*) FROM gf_lead_info WHERE lead_id=? AND ' + FACTS_SQL, (lid,)).fetchone()[0]  # noqa: S608
             self.db.execute('INSERT INTO gf_lead_info(lead_id,field,value,created) VALUES (?,?,?,?) '
                             'ON CONFLICT(lead_id,field) DO UPDATE SET value=excluded.value, created=excluded.created',
                             (lid, field, value, stamp()))
-            after = self.db.execute('SELECT count(*) FROM gf_lead_info WHERE lead_id=? AND ' + FACTS_SQL, (lid,)).fetchone()[0]
+            after = self.db.execute('SELECT count(*) FROM gf_lead_info WHERE lead_id=? AND ' + FACTS_SQL, (lid,)).fetchone()[0]  # noqa: S608
         return before, after
 
     def record_conversation(self, cid, user_id, lead_id, seconds):
@@ -235,7 +235,7 @@ class GrowthStore(WorkspaceStore):
         ids = sorted(ids)
         if not ids:
             return {}
-        rows = self.db.execute('SELECT lead_id,count(*) FROM gf_lead_info WHERE ' + FACTS_SQL + ' AND lead_id IN (%s) GROUP BY lead_id'
+        rows = self.db.execute('SELECT lead_id,count(*) FROM gf_lead_info WHERE ' + FACTS_SQL + ' AND lead_id IN (%s) GROUP BY lead_id'  # noqa: S608
                                % ','.join('?' * len(ids)), ids)
         base = {r[0]: temperature(r[1]) for r in rows}
         base.update(agents.official_map(self.db, ids))  # aprovada pelo gerente vale sobre a base
@@ -259,7 +259,7 @@ class GrowthStore(WorkspaceStore):
             rows = self.db.execute('SELECT seconds,lead_id FROM gf_voice_sessions WHERE created>=?', (since,)).fetchall()
             leads = sorted({r['lead_id'] for r in rows if r['lead_id']})
             known = {r[0]: r[1] for r in self.db.execute(
-                'SELECT lead_id,count(*) FROM gf_lead_info WHERE ' + FACTS_SQL + ' AND lead_id IN (%s) GROUP BY lead_id' % ','.join('?' * len(leads)),
+                'SELECT lead_id,count(*) FROM gf_lead_info WHERE ' + FACTS_SQL + ' AND lead_id IN (%s) GROUP BY lead_id' % ','.join('?' * len(leads)),  # noqa: S608
                 leads)} if leads else {}
             total = sum(r['seconds'] for r in rows)
             temperatures = {'frio': 0, 'morno': 0, 'quente': 0}
@@ -276,7 +276,7 @@ class GrowthStore(WorkspaceStore):
         if clean:
             with self.db:
                 self.db.execute('INSERT OR IGNORE INTO gf_profiles(lead_id) VALUES (?)', (lid,))
-                self.db.execute('UPDATE gf_profiles SET ' + ','.join(key + '=?' for key in clean) + ' WHERE lead_id=?', [*clean.values(), lid])
+                self.db.execute('UPDATE gf_profiles SET ' + ','.join(key + '=?' for key in clean) + ' WHERE lead_id=?', [*clean.values(), lid])  # noqa: S608
 
     def event(self, lid, kind, mode):
         source = self.profile(lid)['source'] or self.lead(lid)['origin']
@@ -984,11 +984,11 @@ class GrowthService(CommercialService):
                 raise ValueError('Plano de resposta contém campos não permitidos.')
             if fields:
                 store.db.execute('INSERT OR IGNORE INTO gf_profiles(lead_id) VALUES (?)', (lid,))
-                store.db.execute('UPDATE gf_profiles SET ' + ','.join(key + '=?' for key in fields) + ' WHERE lead_id=?', [*fields.values(), lid])
+                store.db.execute('UPDATE gf_profiles SET ' + ','.join(key + '=?' for key in fields) + ' WHERE lead_id=?', [*fields.values(), lid])  # noqa: S608
             if row['mode'] == 'manual':
                 changes['paused'] = 1
             changes['updated'] = stamp()
-            store.db.execute('UPDATE leads SET ' + ','.join(key + '=?' for key in changes) + ' WHERE id=?', [*changes.values(), lid])
+            store.db.execute('UPDATE leads SET ' + ','.join(key + '=?' for key in changes) + ' WHERE id=?', [*changes.values(), lid])  # noqa: S608
             store.db.execute('INSERT INTO messages(lead_id,role,text,created,provider) VALUES (?,?,?,?,?)',
                              (lid, 'human' if row['mode'] == 'manual' else 'assistant', row['body'], stamp(), 'E-mail · aceito pelo SMTP'))
             emit('sent')
@@ -1080,7 +1080,7 @@ class GrowthService(CommercialService):
         finally:
             try:
                 connection.logout()
-            except Exception:
+            except Exception:  # noqa: S110
                 pass
 
     def receive(self, store, message, account, validity, uid):

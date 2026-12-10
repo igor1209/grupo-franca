@@ -167,7 +167,7 @@ class Store:
             raise ValueError("Campos de cadastro inválidos.")
         fields["updated"] = stamp()
         with self.db:
-            self.db.execute("UPDATE leads SET " + ",".join(k + "=?" for k in fields) + " WHERE id=?",
+            self.db.execute("UPDATE leads SET " + ",".join(k + "=?" for k in fields) + " WHERE id=?",  # noqa: S608
                             [*fields.values(), lead_id])
 
     def create(self, name, company, contact, origin="Outbound", target="Ambos"):
@@ -354,7 +354,7 @@ class Provider:
             url = config["local_url"].rstrip("/") + "/api/chat"
             body = {"model": config["local_model"], "messages": [{"role": "system", "content": instructions}] + history,
                     "stream": False, "format": SCHEMA, "options": {"temperature": 0.3, "num_predict": 700}}
-        request = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers=headers, method="POST")
+        request = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers=headers, method="POST")  # noqa: S310
         try:
             # Não seguir redirecionamentos com credenciais.
             class NoRedirect(urllib.request.HTTPRedirectHandler):

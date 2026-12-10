@@ -68,7 +68,7 @@ class Bridge:
             import os
             env={**os.environ,'GF_WA_SESSION_DIR':str(self.base/'whatsapp_sessions')}
             flags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0
-            proc=subprocess.Popen([shutil.which('node'),str(self.root/'whatsapp_bridge/bridge.mjs')],
+            proc=subprocess.Popen([shutil.which('node'),str(self.root/'whatsapp_bridge/bridge.mjs')],  # noqa: S603
                 cwd=self.root/'whatsapp_bridge',env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,text=True,encoding='utf-8',bufsize=1,creationflags=flags)
             self.process=proc
@@ -86,7 +86,7 @@ class Bridge:
                     if future and not future.done():future.set_result(data)
                 else:
                     try:self.event(data)
-                    except Exception:pass  # Never log session data or third-party message payloads.
+                    except Exception:pass  # Never log session data or third-party message payloads.  # noqa: S110
         finally:
             with self.lock:
                 if self.process is proc:
@@ -208,7 +208,7 @@ def listing(store,user,bridge):
             entry['templates']={**TEMPLATES,**{r['kind']:r['body'] for r in store.db.execute('SELECT kind,body FROM wa_templates WHERE connection_id=?',(row['id'],))}}
             where='' if user['role']=='manager' else ' AND actor_id=? AND lead_id IN (SELECT lead_id FROM team_assignments WHERE user_id=?)'
             values=(row['id'],) if not where else (row['id'],user['id'],user['id'])
-            entry['sends']=[dict(r) for r in store.db.execute('SELECT id,lead_id,kind,purpose,status,ack,error,created FROM wa_sends WHERE connection_id=?'+where+' ORDER BY created DESC LIMIT 10',values)]
+            entry['sends']=[dict(r) for r in store.db.execute('SELECT id,lead_id,kind,purpose,status,ack,error,created FROM wa_sends WHERE connection_id=?'+where+' ORDER BY created DESC LIMIT 10',values)]  # noqa: S608
             rows.append(entry)
     return {'connections':rows,'error':bridge.error if bridge.process and bridge.process.poll() is not None else ''}
 

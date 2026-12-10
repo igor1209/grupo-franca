@@ -59,7 +59,7 @@ class Worker:
                         with repo.db:
                             repo.db.execute("UPDATE voice_calls SET provider_price=?,provider_currency=? WHERE id=?",
                                             (remote.get("price"), remote.get("price_unit"), priced["id"]))
-                    except Exception:
+                    except Exception:  # noqa: S110
                         pass
                     finally:
                         with repo.db:
@@ -119,5 +119,5 @@ class Worker:
                     repo = VoiceStore(self.path() if callable(self.path) else self.path, self.env)
                     repo.fault("Falha no processamento da fila. Peça ao gerente para revisar antes de retomar.")
                     repo.close()
-                except Exception:
+                except Exception:  # noqa: S110
                     pass

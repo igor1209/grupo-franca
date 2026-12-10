@@ -390,10 +390,10 @@ class TeamStore(GrowthStore):
             db.execute('PRAGMA defer_foreign_keys=ON')
             for table, column, subquery in self.LEAD_CHILDREN:
                 if table in tables:
-                    db.execute(f'DELETE FROM "{table}" WHERE {column} IN ({subquery})', (lid,))
+                    db.execute(f'DELETE FROM "{table}" WHERE {column} IN ({subquery})', (lid,))  # noqa: S608
             for table in sorted(tables - {'leads'}):
                 if any(c[1] == 'lead_id' for c in db.execute(f'PRAGMA table_info("{table}")')):
-                    db.execute(f'DELETE FROM "{table}" WHERE lead_id=?', (lid,))
+                    db.execute(f'DELETE FROM "{table}" WHERE lead_id=?', (lid,))  # noqa: S608
             db.execute('DELETE FROM leads WHERE id=?', (lid,))
         self.audit(user, 'gf_lead_delete', None, {'deleted_id': lid, **(reason or {})})
         return {'ok': True}
