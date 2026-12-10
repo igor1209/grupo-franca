@@ -43,3 +43,9 @@ it('does not claim the voice is unavailable while the server is still being chec
   expect(screen.queryByText(/não está disponível/i)).toBeNull();
   expect((screen.getByRole('button',{name:'Iniciar conversa com a Luiza'}) as HTMLButtonElement).disabled).toBe(true);
 });
+
+it('explica por que o botão está desativado enquanto verifica a configuração',()=>{
+  render(<LuizaLive keyStatus="verificando"/>);
+  expect((screen.getByRole('button',{name:'Iniciar conversa com a Luiza'}) as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.getByText('Verificando configuração…')).toBeTruthy();
+});
