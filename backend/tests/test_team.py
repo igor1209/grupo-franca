@@ -296,6 +296,26 @@ class TeamAPITests(unittest.TestCase):
         self.assertEqual(json.loads(rows[0][1]),{'deleted_id':self.la})
         self.assertNotIn('Cliente Ana',json.dumps(rows))
 
+    def test_manager_exports_everything_about_one_contact(self):
+        """LGPD art. 18: cópia dos dados do titular, só dele, sem o registro interno da equipe."""
+        with closing(sqlite3.connect(self.base/'sdr.sqlite3')) as db:
+            db.execute("INSERT INTO messages(lead_id,role,text,created,provider) VALUES (?,?,?,?,?)",(self.la,'user','texto de Cliente Ana','2030-11-01T09:00:00','teste'))
+            db.execute("INSERT INTO messages(lead_id,role,text,created,provider) VALUES (?,?,?,?,?)",(self.lb,'user','texto de outro','2030-11-01T09:00:00','teste'))
+            db.commit()
+        self.assertEqual(self.post(self.ana,{'action':'gf_lead_export','id':self.la}).status_code,403)
+        self.assertEqual(self.post(self.manager,{'action':'gf_lead_export','id':99999}).status_code,400)
+        response=self.post(self.manager,{'action':'gf_lead_export','id':self.la})
+        self.assertEqual(response.status_code,200,response.text)
+        data=response.json()
+        self.assertEqual(data['lead_id'],self.la)
+        self.assertEqual(data['tables']['leads'][0]['id'],self.la)
+        self.assertIn('texto de Cliente Ana',[m['text'] for m in data['tables']['messages']])
+        self.assertEqual({m['lead_id'] for m in data['tables']['messages']},{self.la})
+        self.assertNotIn('team_audit',data['tables'])
+        self.assertNotIn('texto de outro',response.text)
+        with closing(sqlite3.connect(self.base/'sdr.sqlite3')) as db:
+            self.assertEqual(db.execute("SELECT lead_id FROM team_audit WHERE action='gf_lead_export'").fetchall(),[(self.la,)])
+
     def test_erasing_a_contact_needs_the_manager_a_confirmation_and_a_real_contact(self):
         self.assertEqual(self.post(self.ana,{'action':'gf_lead_delete','id':self.la,'confirm':True}).status_code,403)
         self.assertEqual(self.post(self.manager,{'action':'gf_lead_delete','id':self.la}).status_code,400)

@@ -45,7 +45,8 @@ export function csv(name: string, headers: string[], rows: unknown[][]) {
     if (/^[=+@\-\t\r]/.test(v)) v = "'" + v;
     return '"' + v.replace(/"/g, '""') + '"';
   };
-  const url = URL.createObjectURL(
+  save(
+    name,
     new Blob(
       [
         "\ufeff" +
@@ -54,6 +55,12 @@ export function csv(name: string, headers: string[], rows: unknown[][]) {
       { type: "text/csv;charset=utf-8" },
     ),
   );
+}
+export function json(name: string, data: unknown) {
+  save(name, new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+}
+function save(name: string, blob: Blob) {
+  const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
   a.download = name;

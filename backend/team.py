@@ -398,6 +398,25 @@ class TeamStore(GrowthStore):
         self.audit(user, 'gf_lead_delete', None, {'deleted_id': lid, **(reason or {})})
         return {'ok': True}
 
+    EXPORT_SKIP = {'team_audit', 'secret_notes'}  # registro interno da equipe; notas cifradas que só a equipe abre
+
+    def export_lead(self, user, lid):
+        """Cópia de tudo que o banco guarda sobre o contato (pedido de acesso da LGPD, art. 18)."""
+        if not self.lead(lid):
+            raise ValueError('Contato não encontrado.')
+        db = self.db
+        tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")} - self.EXPORT_SKIP
+        found = {'leads': [dict(r) for r in db.execute('SELECT * FROM leads WHERE id=?', (lid,))]}
+        for table, column, subquery in self.LEAD_CHILDREN:
+            if table in tables:
+                found[table] = [dict(r) for r in db.execute(f'SELECT * FROM "{table}" WHERE {column} IN ({subquery})', (lid,))]  # noqa: S608
+        for table in sorted(tables - {'leads'}):
+            if any(c[1] == 'lead_id' for c in db.execute(f'PRAGMA table_info("{table}")')):
+                found[table] = [dict(r) for r in db.execute(f'SELECT * FROM "{table}" WHERE lead_id=?', (lid,))]  # noqa: S608
+        self.audit(user, 'gf_lead_export', lid)
+        return {'lead_id': lid, 'exported': stamp(), 'tables': {k: v for k, v in found.items() if v},
+                'not_included': 'Eventos no Google Agenda e conversas no WhatsApp do aparelho ficam nessas contas.'}
+
     def stale_leads(self, months):
         """Contatos sem nenhuma atividade (cadastro, mensagem, ação da equipe, reunião) há mais de `months` meses."""
         if int(months) < 6:
