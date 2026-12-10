@@ -1,8 +1,11 @@
 """Local FastAPI application. Run from the project root with python iniciar.py."""
 import json
 import hashlib
+import http.client
+import imaplib
 import os
 import secrets
+import sys
 from .database import sqlite3, connect
 import threading
 from contextlib import asynccontextmanager
@@ -310,11 +313,13 @@ def calendar_events(start: str, end: str, request: Request):
 def contact(id: int, request: Request):
     store = WorkspaceStore(DB)
     try:
-        if not store.lead(id): return JSONResponse({'error':'Contato não encontrado.'},404)
-        store.require_lead(request.state.user,id)
+        try:
+            if not store.lead(id): raise AccessError()
+            store.require_lead(request.state.user,id)
+        except AccessError:  # carteira alheia responde igual a inexistente: não revela quais IDs existem
+            return JSONResponse({'error':'Contato não encontrado.'},404)
         return {'lead':store.lead(id),'messages':store.messages(id),'summary':store.summary(id),
                 'meeting':next((m for m in store.meetings() if m['lead_id']==id),None)}
-    except AccessError as exc: return JSONResponse({'error':str(exc)},403)
     finally: store.db.close()
 
 @app.post('/api/action')
@@ -322,6 +327,9 @@ def action(data: dict, request: Request):
     user=request.state.user
     if data.get('action')=='gf_automation' and data.get('enabled') is False and user['role']=='manager':
         RUNTIME.automation['enabled']=False
+        audit_store=WorkspaceStore(DB)
+        try: audit_store.audit(user,'gf_automation',None,{'enabled':False})
+        finally: audit_store.db.close()
         return {'ok':True}
     if not service.lock.acquire(blocking=False):
         return JSONResponse({'error':'Há uma operação em andamento. Aguarde.'},409)
@@ -434,8 +442,11 @@ def action(data: dict, request: Request):
         return JSONResponse({'error':'Cadastro duplicado ou operação em conflito.'},409)
     except (ValueError,KeyError,TypeError,sqlite3.Error) as exc:
         return JSONResponse({'error':str(exc) if isinstance(exc,ValueError) else 'Não foi possível concluir a operação.'},400)
-    except Exception:
+    except (OSError,imaplib.IMAP4.error,http.client.HTTPException):
         return JSONResponse({'error':'Falha na conexão externa. Confira a configuração e tente novamente.'},502)
+    except Exception as exc:
+        print(f'erro interno em /api/action ({data.get("action")!r}): {type(exc).__name__}',file=sys.stderr)  # só o tipo: a mensagem pode ter dados
+        return JSONResponse({'error':'Erro interno. Tente de novo; se repetir, avise o administrador.'},500)
     finally:
         if store: store.db.close()
         service.lock.release()

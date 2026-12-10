@@ -263,3 +263,29 @@ it("warns the manager about recent access failures", () => {
   render(<Overview state={fixture()} open={() => {}} navigate={() => {}} newContact={() => {}} />);
   expect(screen.queryByRole("alert")).toBeNull();
 });
+it("filtra as atividades por pessoa e exporta em CSV", async () => {
+  const state = fixture();
+  const audit = [
+    { id: 2, created: "2030-11-01T10:00:00", action: "gf_lead_export", lead_id: 8, actor: "Gerente Teste", contact: "Ana", detail: "{}" },
+    { id: 1, created: "2030-11-01T09:00:00", action: "notes", lead_id: 8, actor: "Bia", contact: "Ana", detail: "{}" },
+  ];
+  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ rows: [], audit }) })));
+  render(<Management state={state} act={vi.fn()} busy={false} />);
+  fireEvent.click(screen.getByRole("button", { name: "Atividades" }));
+  expect(await screen.findByText("Exportou dados do contato (LGPD)")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Pessoa"), { target: { value: "Bia" } });
+  expect(screen.queryByText("Exportou dados do contato (LGPD)")).toBeNull();
+  expect(screen.getByText("Salvou acompanhamento")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Exportar atividades CSV" })).toBeTruthy();
+});
+it("avisa quantos contatos ficam na carteira de quem vai ser desativado", async () => {
+  const state = fixture();
+  const bia = { ...state.user!, id: 2, name: "Bia", username: "bia", role: "seller" as const };
+  state.team!.users.push(bia);
+  state.team!.assignments = { "8": 2, "9": 2 };
+  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ rows: [], audit: [] }) })));
+  render(<Management state={state} act={vi.fn()} busy={false} />);
+  fireEvent.click(screen.getByRole("button", { name: "Usuários" }));
+  fireEvent.click(screen.getByRole("button", { name: "Acesso e meta" }));
+  expect(screen.getByText(/2 contatos na carteira/)).toBeTruthy();
+});

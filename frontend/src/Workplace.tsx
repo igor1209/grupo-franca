@@ -380,6 +380,10 @@ const auditLabels: Record<string, string> = {
   config: "Ajustou agente",
   gf_import_commit: "Importou contatos",
   pause: "Pausou / retomou IA",
+  gf_lead_export: "Exportou dados do contato (LGPD)",
+  gf_lead_delete: "Excluiu contato (LGPD)",
+  gf_automation: "Ligou / desligou automação",
+  gf_secret_reset: "Apagou as notas confidenciais",
 };
 export function Management({ state, act, busy }: Props) {
   const [tab, setTab] = useState("performance"),
@@ -393,7 +397,8 @@ export function Management({ state, act, busy }: Props) {
     [query, setQuery] = useState(""),
     [selectedIds,setSelectedIds]=useState<number[]>([]),
     [batchOwner,setBatchOwner]=useState(""),
-    [loading,setLoading]=useState(false);
+    [loading,setLoading]=useState(false),
+    [who,setWho]=useState("");
   const today = state.now.slice(0, 10),
     [start, setStart] = useState(today.slice(0, 8) + "01"),
     [end, setEnd] = useState(today);
@@ -413,6 +418,7 @@ export function Management({ state, act, busy }: Props) {
       active = false;
     };
   }, [start, end, state, revision]);
+  const auditRows = (report?.audit || []).filter((a) => !who || a.actor === who);
   const distributionRows=state.leads.filter(l=>(l.name+' '+l.company).toLowerCase().includes(query.toLowerCase()));
   const selectedVisible=selectedIds.filter(id=>state.leads.some(l=>l.id===id));
   const selectable=distributionRows.slice(0,500).map(l=>l.id);
@@ -768,6 +774,26 @@ export function Management({ state, act, busy }: Props) {
                 onChange={(e) => setEnd(e.target.value)}
               />
             </label>
+            <label>
+              Pessoa
+              <select value={who} onChange={(e) => setWho(e.target.value)}>
+                <option value="">Todas</option>
+                {[...new Set(report?.audit.map((a) => a.actor))].map((name) => <option key={name}>{name}</option>)}
+              </select>
+            </label>
+            <Button
+              disabled={!report || loading}
+              onClick={() =>
+                report &&
+                csv(
+                  "atividades-grupo-franca.csv",
+                  ["Data", "Pessoa", "Atividade", "Contato"],
+                  auditRows.map((a) => [a.created, a.actor, auditLabels[a.action] || a.action, a.contact || ""]),
+                )
+              }
+            >
+              Exportar atividades CSV
+            </Button>
           </div>
           <div className="table-wrap">
             <table>
@@ -780,7 +806,7 @@ export function Management({ state, act, busy }: Props) {
                 </tr>
               </thead>
               <tbody>
-                {report?.audit.map((a) => (
+                {auditRows.map((a) => (
                   <tr key={a.id}>
                     <td>{date(a.created)}</td>
                     <td>{a.actor}</td>
@@ -799,7 +825,7 @@ export function Management({ state, act, busy }: Props) {
               </tbody>
             </table>
           </div>
-          <small>Até 100 atividades recentes no período.</small>
+          <small>Até 500 atividades recentes no período.</small>
         </section>
       )}
       {(adding || editing) && (
@@ -864,6 +890,10 @@ export function Management({ state, act, busy }: Props) {
                   />
                   Acesso ativo
                 </label>
+                <small>
+                  {Object.values(state.team?.assignments || {}).filter((id) => id === editing.id).length} contatos na carteira.
+                  Ao desativar, redistribua na aba Distribuição.
+                </small>
               </div>
             )}
             <fieldset className="work-permissions">

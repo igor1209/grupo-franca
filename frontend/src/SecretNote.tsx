@@ -53,7 +53,8 @@ export function SecretNote({ lead, state, act, busy }: { lead: Lead; state: Stat
     <label>Frase secreta<input name="phrase" type="password" required maxLength={200} autoComplete="current-password"/></label>
     <div className="modal-actions"><Button type="submit" disabled={disabled}>{working ? "Abrindo…" : "Desbloquear"}</Button></div>
     {manager && (forget
-      ? <div className="modal-actions"><Button variant="danger-text" disabled={disabled} onClick={async () => { if (await act({ action: "gf_secret_reset", confirm: true })) setForget(false); }}>Apagar todas as notas confidenciais</Button></div>
+      ? <div role="alert"><p>Isso apaga as notas confidenciais de todos os contatos e não pode ser desfeito. Só continue se ninguém da equipe lembrar a frase.</p>
+          <div className="modal-actions"><Button onClick={() => setForget(false)}>Voltar</Button><Button variant="danger-text" disabled={disabled} onClick={async () => { if (await act({ action: "gf_secret_reset", confirm: true })) setForget(false); }}>Apagar todas as notas confidenciais</Button></div></div>
       : <Button variant="text" onClick={() => setForget(true)}>Esqueci a frase</Button>)}
   </form>;
   else body = <form onSubmit={save}>
