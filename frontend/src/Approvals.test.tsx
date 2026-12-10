@@ -22,7 +22,11 @@ it('shows the proposal with evidence and lets the manager approve it', async () 
   expect(screen.getByText('Empresa Exemplo')).toBeTruthy();
   expect(within(screen.getByLabelText('Evidências')).getByText(/mais pra frente/)).toBeTruthy();
   await userEvent.click(screen.getByRole('button', {name: 'Aprovar'}));
+  expect(act).not.toHaveBeenCalled();
+  expect(screen.getByText(/Mudar a temperatura oficial de Quente para Morno\?/)).toBeTruthy();
+  await userEvent.click(screen.getByRole('button', {name: 'Confirmar aprovação'}));
   expect(act).toHaveBeenCalledWith({action: 'gf_proposal_approve', proposal: 7, motivo: ''});
+  expect(await screen.findByText('Temperatura de Empresa Exemplo atualizada para Morno.')).toBeTruthy();
 });
 
 it('sends the reason when the manager rejects', async () => {
