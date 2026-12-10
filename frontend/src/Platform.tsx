@@ -1382,9 +1382,10 @@ export function Integrations({ state, act, busy, notify }: Props) {
                       </Button>
                       <Button
                         disabled={busy}
-                        onClick={() =>
-                          act({ action: "gf_mail_cancel", mail: letter.id })
-                        }
+                        onClick={() => {
+                          if (window.confirm("Cancelar este rascunho de e-mail? Ele não será enviado."))
+                            void act({ action: "gf_mail_cancel", mail: letter.id });
+                        }}
                       >
                         Cancelar rascunho
                       </Button>
@@ -1765,7 +1766,10 @@ export function FrancaAI({ state, act, busy, notify }: Props) {
                 variant="icon"
                 title="Remover resposta aprovada"
                 disabled={busy}
-                onClick={() => act({ action: "gf_knowledge", remove: item.id })}
+                onClick={() => {
+                  if (window.confirm(`Remover a resposta aprovada "${item.question}"? A França IA deixa de usá-la.`))
+                    void act({ action: "gf_knowledge", remove: item.id });
+                }}
               >
                 <Trash2 size={15} />
               </Button>
