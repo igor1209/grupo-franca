@@ -479,7 +479,7 @@ class TeamStore(GrowthStore):
         rows.sort(key=lambda r:(-r['wins'],-r['contacts_worked'],r['user']['name']))
         audit=[dict(r) for r in self.db.execute('''SELECT a.id,a.created,a.action,a.lead_id,a.detail,u.name actor,l.name contact
             FROM team_audit a JOIN team_users u ON u.id=a.actor_id LEFT JOIN leads l ON l.id=a.lead_id
-            WHERE a.created>=? AND a.created<? ORDER BY a.id DESC LIMIT 100''',(lower,upper))]
+            WHERE a.created>=? AND a.created<? ORDER BY a.id DESC LIMIT 500''',(lower,upper))]
         return {'rows':rows,'audit':audit,'start':lower,'end':end}
 
     def manage_user(self, actor, data):

@@ -33,3 +33,13 @@ it("manager creates the phrase and only ciphertext reaches the server", async ()
   expect(sent).toMatchObject({ action: "gf_secret_note", id: 7 });
   expect(JSON.stringify(sent)).not.toContain("sigilo");
 }, 30000);
+
+it("avisa que apagar as notas confidenciais não tem volta", () => {
+  const act = vi.fn();
+  render(<SecretNote lead={lead} state={state("manager", { secret_vault: { salt: "s", check: "c" } })} act={act} busy={false} />);
+  fireEvent.click(screen.getByText("Esqueci a frase"));
+  expect(screen.getByText(/não pode ser desfeit/)).toBeTruthy();
+  fireEvent.click(screen.getByText("Voltar"));
+  expect(screen.queryByText("Apagar todas as notas confidenciais")).toBeNull();
+  expect(act).not.toHaveBeenCalled();
+});
