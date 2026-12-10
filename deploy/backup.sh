@@ -27,5 +27,15 @@ app="$(cd "$(dirname "$0")/.." && pwd)"
 "${gpg_chave[@]}" --symmetric --cipher-algo AES256 -o "$arquivo" "$tmp/copia"
 "${gpg_chave[@]}" -o "$tmp/volta" --decrypt "$arquivo"
 [ "$(sqlite3 "$tmp/volta" 'pragma integrity_check')" = "ok" ] || { echo "backup corrompido: $arquivo" >&2; rm -f "$arquivo"; exit 1; }
-find "$destino" -name 'sdr-*.sqlite3.gpg' -mtime +14 -delete
 echo "backup ok: $arquivo"
+# Opcional: arquivos fora do Git (anotações locais), caminhos relativos ao projeto separados por espaço.
+# Ex.: GF_BACKUP_EXTRA="ESTADO.md CHANGELOG.md docs/historico"
+if [ -n "${GF_BACKUP_EXTRA:-}" ]; then
+  read -ra extras <<< "$GF_BACKUP_EXTRA"
+  notas="$destino/notas-$(date +%Y%m%d-%H%M%S).tar.gpg"
+  tar -C "$app" -cf "$tmp/notas.tar" -- "${extras[@]}"
+  "${gpg_chave[@]}" --symmetric --cipher-algo AES256 -o "$notas" "$tmp/notas.tar"
+  "${gpg_chave[@]}" --decrypt "$notas" | tar -t >/dev/null || { echo "backup das notas corrompido: $notas" >&2; rm -f "$notas"; exit 1; }
+  echo "backup ok: $notas"
+fi
+find "$destino" \( -name 'sdr-*.sqlite3.gpg' -o -name 'notas-*.tar.gpg' \) -mtime +14 -delete
