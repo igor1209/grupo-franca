@@ -773,10 +773,12 @@ export function Growth({ state, act, busy }: Props) {
     }),
     [end, setEnd] = useState(state.now.slice(0, 10)),
     [source, setSource] = useState(""),
-    [report, setReport] = useState<Metrics | null>(null);
+    [report, setReport] = useState<Metrics | null>(null),
+    [failed, setFailed] = useState(false);
   const actRef = useRef(act);
   actRef.current = act;
   async function load() {
+    setFailed(false);
     const result = await actRef.current({
       action: "gf_metrics",
       start,
@@ -784,14 +786,18 @@ export function Growth({ state, act, busy }: Props) {
       source,
     });
     if (result) setReport(result as unknown as Metrics);
+    else setFailed(true);
   }
   useEffect(() => {
     let current = true;
     setReport(null);
+    setFailed(false);
     void actRef
       .current({ action: "gf_metrics", start, end, source })
       .then((result) => {
-        if (current && result) setReport(result as unknown as Metrics);
+        if (!current) return;
+        if (result) setReport(result as unknown as Metrics);
+        else setFailed(true);
       });
     return () => {
       current = false;
@@ -846,6 +852,13 @@ export function Growth({ state, act, busy }: Props) {
           </select>
         </label>
       </section>
+      {!report && !failed && <p role="status">Carregando análise…</p>}
+      {failed && (
+        <div role="alert" className="card work-pad">
+          <p>Não foi possível carregar a análise deste período.</p>
+          <Button disabled={busy} onClick={load}>Tentar de novo</Button>
+        </div>
+      )}
       {report && (
         <>
           <div className="metrics-grid gf-metrics">

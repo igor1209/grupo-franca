@@ -243,3 +243,14 @@ it("avisa o sucesso ao criar e ao editar um contato", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Salvar contato" }));
   await waitFor(() => expect(notify).toHaveBeenCalledWith("Contato atualizado."));
 });
+it("mostra carregamento e oferece tentar de novo quando a análise falha", async () => {
+  const report = { counts: {}, cohort: {}, approached: 0, daily: {}, sources: [], failures: 0 };
+  const act = vi.fn(async (_data: Record<string, unknown>) => null as Record<string, unknown> | null);
+  render(<Growth {...props()} state={fixture()} act={act} />);
+  expect(screen.getByText("Carregando análise…")).toBeTruthy();
+  const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+  act.mockResolvedValueOnce(report);
+  fireEvent.click(retry);
+  await screen.findByText("Contatos com envio real");
+  expect(screen.queryByRole("button", { name: "Tentar de novo" })).toBeNull();
+});
