@@ -161,3 +161,35 @@ it('measures the delay of every turn even when the reply transcript arrives befo
     expect(stop[1].latency_ms[0]).toBeGreaterThanOrEqual(800);
   }finally{vi.useRealTimers();}
 });
+
+it('encerra no servidor a sessão que só abriu depois de o usuário clicar em Encerrar',async()=>{
+  env();
+  let answer:(v:unknown)=>void=()=>{};
+  (api as unknown as ReturnType<typeof vi.fn>).mockImplementationOnce(()=>new Promise(r=>{answer=r;}));
+  const s=new LiveVoiceSession(()=>{},()=>{});
+  const starting=s.start();
+  await vi.waitFor(()=>expect(api).toHaveBeenCalledWith('/api/voice-live/session',expect.anything()));
+  await s.stop();
+  answer({sdp:'v=0 answer',max_seconds:900,cid:'abcdef123456'});
+  await starting;
+  expect(api).toHaveBeenCalledWith('/api/voice-live/stop',{cid:'abcdef123456'});
+});
+
+it('mantém o aviso de áudio bloqueado até o usuário liberar',async()=>{
+  const e=env();
+  const play=vi.fn().mockRejectedValueOnce(new Error('NotAllowedError')).mockResolvedValue(undefined);
+  vi.stubGlobal('Audio',class{autoplay=false;srcObject:unknown=null;play=play;});
+  vi.useFakeTimers();
+  const notices:{status:string;audioBlocked?:boolean}[]=[];
+  const s=new LiveVoiceSession(n=>notices.push(n),()=>{});
+  await s.start();
+  (e.pcs[0].ontrack as (ev:unknown)=>void)({streams:[{}]});
+  await vi.advanceTimersByTimeAsync(1100);
+  expect(notices.at(-1)).toMatchObject({audioBlocked:true});
+  await s.unlockAudio();
+  await vi.advanceTimersByTimeAsync(1100);
+  expect(notices.at(-1)?.audioBlocked).toBeFalsy();
+  expect(play).toHaveBeenCalledTimes(2);
+  vi.useRealTimers();
+  await s.stop();
+});
