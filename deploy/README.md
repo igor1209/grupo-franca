@@ -28,6 +28,9 @@ ligar e receber chamadas é a fase 2, que só começa com sua autorização.
 6. **HTTPS.** Instale o Caddy, use o `Caddyfile` (com o seu domínio) e `sudo systemctl reload caddy`.
 7. **Backup.** Agende `backup.sh` todo dia (cron ou timer) e **teste restaurar** uma vez em outra pasta.
 8. **Monitor.** Aponte um monitor externo para `checar.sh https://seu-dominio` (ou `/healthz`).
+9. **Alertas por e-mail.** Preencha `private/alerta.env` (`GF_ALERT_EMAIL`, SMTP e senha de app) e ative os
+   timers de usuário `grupofranca-alerta` (falhas de acesso) e `grupofranca-saude` (painel caiu/voltou).
+   Teste com `ferramentas.py alerta-seguranca --teste`.
 
 ## Conferências antes de usar
 - `https://seu-dominio/healthz` responde 200; `http://` redireciona para `https://`.

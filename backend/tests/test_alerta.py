@@ -56,3 +56,27 @@ class CommandTests(unittest.TestCase):
         with patch.dict(os.environ, {}, clear=True), self.assertRaises(SystemExit) as stop:
             ferramentas.alerta_seguranca(types.SimpleNamespace(teste=True))
         self.assertIn('GF_ALERT_EMAIL', str(stop.exception))
+
+
+class PanelDownTests(unittest.TestCase):
+    """Um e-mail quando o painel cai e outro quando volta; nada enquanto o estado não muda."""
+
+    def run_check(self, status, state):
+        import ferramentas
+        connection = MagicMock()
+        env = {'GF_ALERT_EMAIL': 'dono@exemplo.test', 'GF_MAIL_FROM': 'painel@exemplo.test'}
+        with patch.dict(os.environ, env), patch('backend.connectors.Mail.smtp', return_value=connection), \
+                patch.object(ferramentas, 'panel_status', return_value=status), patch.object(ferramentas, 'PANEL_STATE', state):
+            ferramentas.alerta_painel(types.SimpleNamespace(url='http://127.0.0.1:8780'))
+        return [call[0][0]['Subject'] for call in connection.send_message.call_args_list]
+
+    def test_one_mail_per_outage_and_one_when_it_returns(self):
+        state = Path(tempfile.mkdtemp()) / 'painel-fora'
+        self.assertEqual(self.run_check(200, state), [])
+        sent = self.run_check(None, state)
+        self.assertEqual(len(sent), 1)
+        self.assertIn('fora do ar', sent[0])
+        self.assertEqual(self.run_check(503, state), [])
+        sent = self.run_check(200, state)
+        self.assertIn('voltou', sent[0])
+        self.assertFalse(state.exists())
