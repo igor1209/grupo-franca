@@ -138,9 +138,9 @@ it('depois de reiniciar o painel (token novo) recarrega os dados em vez de ficar
 it('atualização automática da tela avisa o servidor que não é uso (inatividade continua valendo)',async()=>{
  const timers=vi.spyOn(window,'setInterval');
  setup();render(<App/>);await screen.findByRole('heading',{name:'Visão geral'});
- const poll=timers.mock.calls.find(([,delay])=>delay===15000)?.[0] as (()=>void)|undefined;
+ await waitFor(()=>expect(timers.mock.calls.some(([,delay])=>delay===15000)).toBe(true));
+ const poll=timers.mock.calls.filter(([,delay])=>delay===15000).at(-1)?.[0] as (()=>void)|undefined;
  timers.mockRestore();
- expect(poll).toBeTruthy();
  vi.mocked(fetch).mockClear();
  poll!();
  await waitFor(()=>expect(vi.mocked(fetch)).toHaveBeenCalledWith('/api/state',expect.objectContaining({headers:expect.objectContaining({'X-SDR-Background':'1'})})));
@@ -158,4 +158,21 @@ it('tranca a nota confidencial ao sair e quando a sessão expira',async()=>{
  data.user=undefined;
  await userEvent.click(screen.getByRole('button',{name:'Sair'}));
  await waitFor(()=>expect(lock).toHaveBeenCalled());
+});
+it('ficha do contato: Não contatar só depois da confirmação e Pausar SDR',async()=>{
+ const {calls}=setup();render(<App/>);await screen.findByRole('heading',{name:'Visão geral'});
+ await userEvent.click(screen.getByRole('button',{name:'Novo contato'}));
+ await userEvent.type(screen.getByLabelText('Nome',{exact:true}),'Ana');
+ await userEvent.type(screen.getByLabelText('Telefone / contato'),'11987654321');
+ await userEvent.click(screen.getByRole('button',{name:'Salvar contato'}));
+ await screen.findByRole('heading',{name:'Ana'});
+ await userEvent.click(screen.getByRole('button',{name:'Pausar SDR'}));
+ await waitFor(()=>expect(calls.filter(c=>c.action==='pause')).toEqual([{action:'pause',id:1}]));
+ const panel=within(screen.getByRole('complementary',{name:'Ficha do contato'}));
+ await userEvent.click(panel.getByRole('button',{name:'Não contatar'}));
+ expect(await screen.findByText(/não tem como desfazer/)).toBeTruthy();
+ expect(calls.some(c=>c.action==='block')).toBe(false);
+ const dialog=within(screen.getByRole('dialog'));
+ await userEvent.click(dialog.getByRole('button',{name:'Não contatar'}));
+ await waitFor(()=>expect(calls.filter(c=>c.action==='block')).toEqual([{action:'block',id:1}]));
 });

@@ -11,7 +11,7 @@ function Row({label,children}:{label:string;children:React.ReactNode}){
 }
 
 /** Ficha do contato em painel lateral de 400 px (não bloqueia a lista), como no Twenty. */
-export function LeadPanel({lead,state,manager,act,busy,edit,remove,close}:{lead:Lead;state:State;manager:boolean;act:Action;busy:boolean;edit:(l:Lead)=>void;remove:(l:Lead)=>void;close:()=>void}){
+export function LeadPanel({lead,state,manager,act,busy,edit,remove,block,close}:{lead:Lead;state:State;manager:boolean;act:Action;busy:boolean;edit:(l:Lead)=>void;remove:(l:Lead)=>void;block:(l:Lead)=>void;close:()=>void}){
   useEffect(()=>{const key=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]'))close();};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[close]);
   const stage=state.team?.stages[lead.id],stageLabel=lead.blocked?'Não contatar':state.team?.stage_labels[stage||'']||state.phases[lead.phase]||'';
   const owner=state.workspace.meta[lead.id]?.owner||state.user?.name||'';
@@ -33,6 +33,8 @@ export function LeadPanel({lead,state,manager,act,busy,edit,remove,close}:{lead:
       <div className="gf-actions">
         {link&&<a className="btn primary" href={link} target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>}
         {can(state,'edit')&&<Button onClick={()=>edit(lead)}>Editar cadastro</Button>}
+        {!lead.blocked&&can(state,'message')&&<Button disabled={busy} onClick={()=>void act({action:'pause',id:lead.id})}>{lead.paused?'Retomar SDR':'Pausar SDR'}</Button>}
+        {!lead.blocked&&can(state,'edit')&&<Button variant="danger-text" disabled={busy} onClick={()=>block(lead)}>Não contatar</Button>}
         {manager&&<Button disabled={busy} onClick={async()=>{const data=await act({action:'gf_lead_export',id:lead.id});if(data)json(`contato-${lead.id}-dados.json`,data);}}>Exportar dados</Button>}
         {manager&&<Button variant="danger-text" onClick={()=>remove(lead)}>Excluir contato</Button>}
       </div>
