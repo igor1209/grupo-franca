@@ -11,6 +11,9 @@ import pyotp
 
 CHALLENGE_SECONDS = 300
 MAX_ATTEMPTS = 5
+# Por usuário, somando desafios: cada login novo dava 5 tentativas zeradas.
+USER_FAILURES = 10
+USER_LOCK_SECONDS = 900
 
 
 def key():
@@ -112,9 +115,20 @@ def _recovery_hash(user_id, code):
     return hashlib.sha256((str(user_id)+':'+code).encode()).hexdigest()
 
 
+def _failure_key(uid):
+    return 'mfa:'+str(uid)
+
+
+def _user_blocked(store, uid):
+    row = store.db.execute('SELECT count,until FROM team_auth_attempts WHERE key=?',(_failure_key(uid),)).fetchone()
+    return bool(row and row['count'] >= USER_FAILURES and row['until'] > time.time())
+
+
 def complete(store, token, code, enrollment=False):
     row = pending(store, token)
     uid = row['user_id']
+    if _user_blocked(store, uid):
+        raise ValueError('Muitas tentativas de código. Aguarde 15 minutos.')
     mfa = store.db.execute('SELECT * FROM team_mfa WHERE user_id=? AND enabled=1',(uid,)).fetchone()
     if enrollment:
         if mfa or not row['pending_secret']:
@@ -135,6 +149,9 @@ def complete(store, token, code, enrollment=False):
     if step is None and recovery is None:
         with store.db:
             store.db.execute('UPDATE team_mfa_challenges SET attempts=attempts+1 WHERE token=?',(row['token'],))
+            store.db.execute('''INSERT INTO team_auth_attempts VALUES (?,1,?) ON CONFLICT(key) DO UPDATE
+                SET count=CASE WHEN until<? THEN 1 ELSE count+1 END, until=excluded.until''',
+                (_failure_key(uid),time.time()+USER_LOCK_SECONDS,time.time()))
         raise ValueError('Código inválido ou já utilizado.')
     codes=[]
     with store.db:
@@ -154,6 +171,7 @@ def complete(store, token, code, enrollment=False):
             if advanced.rowcount!=1:
                 raise ValueError('Código inválido ou já utilizado.')
         store.db.execute('DELETE FROM team_mfa_challenges WHERE token=?',(row['token'],))
+        store.db.execute('DELETE FROM team_auth_attempts WHERE key=?',(_failure_key(uid),))
     return uid,codes,'recovery' if recovery else 'totp'
 
 

@@ -233,6 +233,31 @@ class HTTPSecurityTests(unittest.TestCase):
             self.assertIsNone(self.client.get('/api/session').json()['user'])
             self.assertEqual(self.client.post('/api/auth/mfa-start',json={},headers=headers).status_code,200)
 
+    def test_mfa_failures_count_per_user_across_new_logins(self):
+        """Entrar de novo com a senha não pode zerar as tentativas de código."""
+        mfa_key=base64.urlsafe_b64encode(bytes(range(32))).decode()
+        headers={'X-SDR-Token':self.token}
+        password='Safe.Manager.Password.2030'
+        with patch.dict(os.environ,{'GF_SECURITY_MFA_KEY':mfa_key}):
+            self.client.post('/api/auth/setup',json={'password':password},headers=headers)
+            secret=self.client.post('/api/auth/mfa-start',json={},headers=headers).json()['secret']
+            totp=pyotp.TOTP(secret)
+            self.assertEqual(self.client.post('/api/auth/mfa-confirm',json={'code':totp.now()},headers=headers).status_code,200)
+            self.client.post('/api/auth/logout',json={},headers=headers)
+            for _ in range(2):
+                self.client.post('/api/auth/login',json={'username':'admin','password':password},headers=headers)
+                for _ in range(5):
+                    self.assertEqual(self.client.post('/api/auth/mfa-verify',json={'code':'000000'},headers=headers).status_code,400)
+            self.client.post('/api/auth/login',json={'username':'admin','password':password},headers=headers)
+            # Mesmo o código certo é recusado durante o bloqueio.
+            store=TeamStore(self.base/'sdr.sqlite3')
+            with store.db: store.db.execute('UPDATE team_mfa SET last_step=-1')
+            store.db.close()
+            blocked=self.client.post('/api/auth/mfa-verify',json={'code':totp.now()},headers=headers)
+            self.assertEqual(blocked.status_code,400)
+            self.assertIn('tentativas',blocked.json()['error'])
+            self.assertIsNone(self.client.get('/api/session').json()['user'])
+
     def test_leaving_the_mfa_screen_drops_the_pending_challenge(self):
         """"Voltar ao login" na tela do código: o desafio pendente some, no cookie e no banco."""
         mfa_key=base64.urlsafe_b64encode(bytes(range(32))).decode()
