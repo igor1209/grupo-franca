@@ -40,7 +40,7 @@ export default function App(){
       if(s.user.role==='manager')await api('/api/action',{action:'gf_automation',enabled:false});
       await load();
     }}).catch(e=>setError(e.message));
-    const expired=()=>{setState(null);setSelected(null);setForm(null);setConfirmation(null);setPassword(false);connect().then(setSession).catch(e=>setError(e.message));};
+    const expired=()=>{setState(null);setSelected(null);setForm(null);setConfirmation(null);setPassword(false);connect().then(async s=>{setSession(s);if(s.user&&!s.user.must_change)await load();}).catch(e=>setError(e.message));};
     window.addEventListener('gf-session-expired',expired);
     return()=>window.removeEventListener('gf-session-expired',expired);
   },[load]);

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import {afterEach,beforeAll,expect,it,vi} from 'vitest';
-import {render,screen,cleanup,waitFor,fireEvent,within} from '@testing-library/react';
+import {render,screen,cleanup,waitFor,fireEvent,within,act} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from './App';
 import type {State,Lead} from './types';
@@ -121,6 +121,13 @@ it('exclui de vez um contato só depois da confirmação destrutiva',async()=>{
  await waitFor(()=>expect(calls.filter(c=>c.action==='gf_lead_delete')).toEqual([{action:'gf_lead_delete',id:1,confirm:true}]));
  await waitFor(()=>expect(screen.queryByRole('heading',{name:'Ana'})).toBeNull());
  expect(await screen.findByText('Contato excluído.')).toBeTruthy();
+});
+it('depois de reiniciar o painel (token novo) recarrega os dados em vez de ficar em "Carregando"',async()=>{
+ setup();render(<App/>);await screen.findByRole('heading',{name:'Visão geral'});
+ vi.mocked(fetch).mockClear();
+ act(()=>{window.dispatchEvent(new Event('gf-session-expired'));});
+ await waitFor(()=>expect(vi.mocked(fetch)).toHaveBeenCalledWith('/api/state',expect.anything()));
+ expect(await screen.findByRole('heading',{name:'Visão geral'})).toBeTruthy();
 });
 it('atualização automática da tela avisa o servidor que não é uso (inatividade continua valendo)',async()=>{
  const timers=vi.spyOn(window,'setInterval');
