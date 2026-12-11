@@ -35,6 +35,13 @@ export async function api<T>(path: string, data?: unknown, background = false): 
     );
   return result;
 }
+/** Aviso ao fechar a aba: keepalive deixa a requisição sair mesmo com a página indo embora. */
+export function farewell(path: string, data: unknown) {
+  void fetch(path, {
+    method: "POST", keepalive: true, body: JSON.stringify(data),
+    headers: { "Content-Type": "application/json", "X-SDR-Token": token },
+  }).catch(() => undefined);
+}
 export async function connect() {
   const session = await api<import("./types").Session>("/api/session");
   token = session.token;

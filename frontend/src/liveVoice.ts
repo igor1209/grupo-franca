@@ -1,4 +1,4 @@
-import {api} from './api';
+import {api,farewell} from './api';
 
 export type LiveNotice = {status:string;elapsed:number;heard?:string;latencyMs?:number;audioBlocked?:boolean};
 
@@ -69,6 +69,8 @@ export class LiveVoiceSession {
         if(this.cid)await api('/api/voice-live/stop',{cid:this.cid}).catch(()=>undefined);
         return;
       }
+      // Fechar a aba não roda o stop(): sem este aviso o servidor seguraria a Luiza até o prazo máximo.
+      window.addEventListener('pagehide',this.leave);
       this.maxSeconds=answer.max_seconds||900;
       this.serverTools=Boolean(answer.tools);
       await pc.setRemoteDescription({type:'answer',sdp:answer.sdp});
@@ -178,15 +180,20 @@ export class LiveVoiceSession {
     await this.stop(message);
   }
 
-  async stop(keep?:string){
+  private leave=()=>{void this.stop(undefined,true);};
+
+  async stop(keep?:string,leaving=false){
     if(this.closed)return;
     this.closed=true;
+    window.removeEventListener('pagehide',this.leave);
     clearInterval(this.timer);clearInterval(this.poll);
     this.channel?.close();this.pc?.close();
     this.stream?.getTracks().forEach(track=>track.stop());
     if(this.audio)this.audio.srcObject=null;
     void this.context?.close().catch(()=>undefined);
-    try{await api('/api/voice-live/stop',{cid:this.cid,latency_ms:this.latencies,events:this.events,answered_delegations:this.answered});}catch{/* the server also expires the session */}
+    const report={cid:this.cid,latency_ms:this.latencies,events:this.events,answered_delegations:this.answered};
+    if(leaving)farewell('/api/voice-live/stop',report);
+    else try{await api('/api/voice-live/stop',report);}catch{/* the server also expires the session */}
     this.say(keep||'Conversa encerrada');
     this.onClosed();
   }

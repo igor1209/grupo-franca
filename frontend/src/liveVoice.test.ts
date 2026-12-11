@@ -2,8 +2,8 @@
 import {afterEach,expect,it,vi} from 'vitest';
 
 vi.mock('./api',()=>({api:vi.fn(async(path:string)=>
-  path==='/api/voice-live/session'?{sdp:'v=0 answer',max_seconds:900}:{ok:true})}));
-import {api} from './api';
+  path==='/api/voice-live/session'?{sdp:'v=0 answer',max_seconds:900}:{ok:true}),farewell:vi.fn()}));
+import {api,farewell} from './api';
 import {LiveVoiceSession} from './liveVoice';
 
 afterEach(()=>{vi.unstubAllGlobals();vi.restoreAllMocks();});
@@ -192,4 +192,20 @@ it('mantém o aviso de áudio bloqueado até o usuário liberar',async()=>{
   expect(play).toHaveBeenCalledTimes(2);
   vi.useRealTimers();
   await s.stop();
+});
+
+it('fechar a aba avisa o servidor (keepalive) para não segurar a Luiza até o prazo máximo',async()=>{
+  const e=env();
+  vi.mocked(api).mockImplementationOnce(async()=>({sdp:'v=0 answer',max_seconds:900,cid:'fedcba654321'}));
+  const s=new LiveVoiceSession(()=>{},()=>{});
+  await s.start();
+  vi.mocked(api).mockClear();
+  window.dispatchEvent(new Event('pagehide'));
+  expect(farewell).toHaveBeenCalledWith('/api/voice-live/stop',expect.objectContaining({cid:'fedcba654321'}));
+  expect(api).not.toHaveBeenCalledWith('/api/voice-live/stop',expect.anything());
+  expect(e.pcs[0].close).toHaveBeenCalled();
+  vi.mocked(farewell).mockClear();
+  await s.stop();
+  window.dispatchEvent(new Event('pagehide'));
+  expect(farewell).not.toHaveBeenCalled();
 });
