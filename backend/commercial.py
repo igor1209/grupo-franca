@@ -241,6 +241,20 @@ class GrowthStore(WorkspaceStore):
         base.update(agents.official_map(self.db, ids))  # aprovada pelo gerente vale sobre a base
         return base
 
+    def luiza_info(self, ids):
+        """Para a ficha: o que a Luiza registrou de cada contato. Fatos (gf_lead_info) e avisos dela (mensagens 'Luiza · …')."""
+        ids = sorted(ids)
+        result = {}
+        if not ids:
+            return result
+        marks = ','.join('?' * len(ids))
+        for r in self.db.execute('SELECT lead_id,field,value,created FROM gf_lead_info WHERE lead_id IN (%s) ORDER BY field' % marks, ids):  # noqa: S608
+            result.setdefault(r['lead_id'], {'facts': [], 'notes': []})['facts'].append(
+                {'field': r['field'], 'value': r['value'], 'created': r['created']})
+        for r in self.db.execute("SELECT lead_id,text,created FROM messages WHERE provider LIKE 'Luiza%%' AND lead_id IN (%s) ORDER BY id" % marks, ids):  # noqa: S608
+            result.setdefault(r['lead_id'], {'facts': [], 'notes': []})['notes'].append({'text': r['text'], 'created': r['created']})
+        return result
+
     def luiza_recent(self, limit=30):
         """Latest Luiza conversations: who, how long, and how much the contact has told us."""
         rows = self.db.execute("""SELECT s.cid,s.created,s.seconds,s.lead_id,COALESCE(l.name,'') name,COALESCE(l.company,'') company,

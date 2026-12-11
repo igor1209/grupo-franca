@@ -600,6 +600,7 @@ def scoped_state(store,user):
     return {'user':user,'leads':[l for l in store.leads() if l['id'] in ids], 'meetings':meetings,
             'workspace':workspace,'commercial':commercial,'team':store.team_state(user),
             'lead_temperature':store.lead_temperatures(ids),
+            'luiza_info':store.luiza_info(ids),
             'luiza':store.luiza_stats() if user['role']=='manager' else None,
             'luiza_recent':store.luiza_recent() if user['role']=='manager' else [],
             'proposals':agents.review_list(store.db) if user['role']=='manager' else [],

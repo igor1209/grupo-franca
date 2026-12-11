@@ -342,6 +342,17 @@ class TeamAPITests(unittest.TestCase):
         with closing(sqlite3.connect(self.base/'sdr.sqlite3')) as db:
             self.assertEqual(db.execute("SELECT lead_id FROM team_audit WHERE action='gf_lead_export'").fetchall(),[(self.la,)])
 
+    def test_luiza_facts_and_notes_reach_the_contact_record_only_in_its_portfolio(self):
+        store=TeamStore(self.base/'sdr.sqlite3')
+        store.record_info(self.la,'difficulty','Pouca indicação')
+        store.message(self.la,'assistant','Luiza (voz): lead frio (1 de 8 informações).','Luiza · qualificação')
+        store.message(self.la,'assistant','Rascunho comum','Teste web')
+        store.db.close()
+        info=self.state(self.ana)['luiza_info'][str(self.la)]
+        self.assertEqual([(f['field'],f['value']) for f in info['facts']],[('difficulty','Pouca indicação')])
+        self.assertEqual([n['text'] for n in info['notes']],['Luiza (voz): lead frio (1 de 8 informações).'])
+        self.assertNotIn(str(self.la),self.state(self.bia)['luiza_info'])
+
     def test_csv_import_copies_do_not_outlive_the_import_or_the_erasure(self):
         def payloads():
             with closing(sqlite3.connect(self.base/'sdr.sqlite3')) as db:

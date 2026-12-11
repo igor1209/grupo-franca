@@ -112,6 +112,7 @@ export interface State {
   security_alerts?: { hours: number; total: number; last: string; counts: Record<string, number> } | null;
   user?: User;
   lead_temperature?: Record<number, string>;
+  luiza_info?: Record<number, { facts: { field: string; value: string; created: string }[]; notes: { text: string; created: string }[] }>;
   luiza?: Record<number, LuizaStats> | null;
   luiza_recent?: LuizaConversation[];
   team?: Team;

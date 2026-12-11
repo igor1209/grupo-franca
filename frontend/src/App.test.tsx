@@ -176,3 +176,17 @@ it('ficha do contato: Não contatar só depois da confirmação e Pausar SDR',as
  await userEvent.click(dialog.getByRole('button',{name:'Não contatar'}));
  await waitFor(()=>expect(calls.filter(c=>c.action==='block')).toEqual([{action:'block',id:1}]));
 });
+it('ficha do contato mostra o que a Luiza registrou na conversa',async()=>{
+ const {data}=setup();
+ data.luiza_info={1:{facts:[{field:'difficulty',value:'Pouca indicação',created:data.now}],notes:[{text:'Luiza (voz): lead frio (1 de 8 informações).',created:data.now}]}};
+ render(<App/>);await screen.findByRole('heading',{name:'Visão geral'});
+ await userEvent.click(screen.getByRole('button',{name:'Novo contato'}));
+ await userEvent.type(screen.getByLabelText('Nome',{exact:true}),'Ana');
+ await userEvent.type(screen.getByLabelText('Telefone / contato'),'11987654321');
+ await userEvent.click(screen.getByRole('button',{name:'Salvar contato'}));
+ const panel=within(await screen.findByRole('complementary',{name:'Ficha do contato'}));
+ expect(panel.getByRole('heading',{name:'Luiza (voz)'})).toBeTruthy();
+ expect(panel.getByText('Dificuldade')).toBeTruthy();
+ expect(panel.getByText('Pouca indicação')).toBeTruthy();
+ expect(panel.getByText(/lead frio/)).toBeTruthy();
+});

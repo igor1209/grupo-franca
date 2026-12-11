@@ -1,10 +1,12 @@
 import {useEffect} from 'react';
 import {IconX as X} from '@tabler/icons-react';
-import {json} from './api';
+import {date,json} from './api';
 import {Button,Temperature} from './components';
 import {ContactNotes,whatsappLink} from './Sections';
 import {SecretNote} from './SecretNote';
 import {can,type Action,type Lead,type State} from './types';
+
+const FACTS:Record<string,string>={company:'Empresa',activity:'Atividade',difficulty:'Dificuldade',process:'Processo atual',interest:'Interesse',decision_role:'Papel na decisão',timing:'Prazo',next_action:'Próxima ação'};
 
 function Row({label,children}:{label:string;children:React.ReactNode}){
   return <div className="panel-row"><span className="panel-label">{label}</span><span className="panel-value">{children}</span></div>;
@@ -16,6 +18,7 @@ export function LeadPanel({lead,state,manager,act,busy,edit,remove,block,close}:
   const stage=state.team?.stages[lead.id],stageLabel=lead.blocked?'Não contatar':state.team?.stage_labels[stage||'']||state.phases[lead.phase]||'';
   const owner=state.workspace.meta[lead.id]?.owner||state.user?.name||'';
   const link=!lead.blocked&&whatsappLink(lead.contact);
+  const luiza=state.luiza_info?.[lead.id];
   return <aside className="side-panel" aria-label="Ficha do contato">
     <header className="panel-head"><h2>{lead.name||lead.company}</h2><Button variant="icon" title="Fechar ficha" onClick={close}><X size={16}/></Button></header>
     <div className="panel-body">
@@ -29,6 +32,10 @@ export function LeadPanel({lead,state,manager,act,busy,edit,remove,block,close}:
         <Row label="Etapa"><span className="status neutral" data-tone={lead.blocked?'lost':stage}>{stageLabel}</span></Row>
         <Row label="Temperatura"><Temperature value={state.lead_temperature?.[lead.id]??''}/>{!state.lead_temperature?.[lead.id]&&'—'}</Row>
       </section>
+      {luiza&&<section><h3>Luiza (voz)</h3>
+        {luiza.facts.map(f=><Row key={f.field} label={FACTS[f.field]||f.field}>{f.value}</Row>)}
+        {luiza.notes.map((n,i)=><p key={i}><small>{date(n.created)}</small> {n.text}</p>)}
+      </section>}
       <section><h3>Necessidade</h3><p>{lead.need||'Sem necessidade registrada.'}</p>{lead.blocked?<p>Contato em Não contatar.</p>:null}</section>
       <div className="gf-actions">
         {link&&<a className="btn primary" href={link} target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>}
