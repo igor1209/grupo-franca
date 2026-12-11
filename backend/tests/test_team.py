@@ -146,6 +146,9 @@ class TeamAPITests(unittest.TestCase):
         client=TestClient(main.app,base_url='http://127.0.0.1:8780')
         client.post('/api/auth/login',json={'username':'caio','password':'Employee.Password.2030'},headers=self.headers)
         self.assertEqual(client.get('/api/state',headers=self.headers).status_code,403)
+        same=client.post('/api/auth/password',json={'current_password':'Employee.Password.2030','password':'Employee.Password.2030'},headers=self.headers)
+        self.assertEqual(same.status_code,400)
+        self.assertEqual(client.get('/api/state',headers=self.headers).status_code,403)
         manager=self.state(self.manager)['user']
         self.assertEqual(self.post(self.manager,{'action':'team_user_update','user_id':manager['id'],'active':False}).status_code,400)
         client.close()

@@ -250,6 +250,7 @@ def authentication(operation: str, data: dict, request: Request):
             if not user: return JSONResponse({'error':'Entre novamente.'},401)
             row=store.db.execute('SELECT password FROM team_users WHERE id=?',(user['id'],)).fetchone()
             if not verify_password(data.get('current_password'),row['password']): raise ValueError('Senha atual inválida.')
+            if data.get('password')==data.get('current_password'): raise ValueError('A nova senha precisa ser diferente da atual.')
             encoded=password_hash(data.get('password'))
             with store.db:
                 store.db.execute('UPDATE team_users SET password=?,must_change=0 WHERE id=?',(encoded,user['id']))
