@@ -392,7 +392,8 @@ class GrowthStore(WorkspaceStore):
                     continue
                 result['ids'].append(self.insert_profile(item['row']))
                 result['created'] += 1
-            self.db.execute("UPDATE gf_imports SET status='done',result=? WHERE id=?", (json.dumps(result), batch))
+            # Concluída, a prévia não serve mais: não guarda cópia dos dados pessoais do CSV.
+            self.db.execute("UPDATE gf_imports SET status='done',result=?,payload='[]' WHERE id=?", (json.dumps(result), batch))
             self.db.commit()
             return result
         except Exception:

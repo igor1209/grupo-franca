@@ -342,6 +342,22 @@ class TeamAPITests(unittest.TestCase):
         with closing(sqlite3.connect(self.base/'sdr.sqlite3')) as db:
             self.assertEqual(db.execute("SELECT lead_id FROM team_audit WHERE action='gf_lead_export'").fetchall(),[(self.la,)])
 
+    def test_csv_import_copies_do_not_outlive_the_import_or_the_erasure(self):
+        def payloads():
+            with closing(sqlite3.connect(self.base/'sdr.sqlite3')) as db:
+                return dict(db.execute('SELECT id,payload FROM gf_imports').fetchall())
+        done=self.post(self.manager,{'action':'gf_import_preview','csv':'Nome;Telefone\nImportado;81999990013'}).json()['batch']
+        self.assertEqual(self.post(self.manager,{'action':'gf_import_commit','batch':done,'owner_id':self.a}).status_code,200)
+        self.assertEqual(payloads()[done],'[]')
+        # Prévia não concluída que repete o e-mail de Cliente Ana, junto com outra pessoa.
+        pending=self.post(self.manager,{'action':'gf_import_preview','csv':'Nome;Email\nCliente Ana;ana@example.test\nOutra;outra@example.test'}).json()['batch']
+        self.assertIn('ana@example.test',payloads()[pending])
+        exported=self.post(self.manager,{'action':'gf_lead_export','id':self.la}).json()
+        self.assertEqual([i['row']['email'] for i in exported['tables']['gf_imports']],['ana@example.test'])
+        self.assertEqual(self.post(self.manager,{'action':'gf_lead_delete','id':self.la,'confirm':True}).status_code,200)
+        self.assertNotIn('ana@example.test',payloads()[pending])
+        self.assertIn('outra@example.test',payloads()[pending])
+
     def test_erasing_a_contact_needs_the_manager_a_confirmation_and_a_real_contact(self):
         self.assertEqual(self.post(self.ana,{'action':'gf_lead_delete','id':self.la,'confirm':True}).status_code,403)
         self.assertEqual(self.post(self.manager,{'action':'gf_lead_delete','id':self.la}).status_code,400)

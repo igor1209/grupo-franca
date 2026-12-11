@@ -17,7 +17,8 @@ else:
     ARGON2 = PasswordHasher(time_cost=2, memory_cost=32768, parallelism=1,
                             hash_len=32, salt_len=16, type=Type.ID)
 
-from .commercial import GrowthStore
+from .commercial import GrowthStore, identity
+from .core import norm
 from . import agents
 from .core import stamp, now
 from . import mfa, secret_notes
@@ -373,6 +374,23 @@ class TeamStore(GrowthStore):
         ('gf_calendar', 'meeting_id', 'SELECT id FROM meetings WHERE lead_id=?'),
     )
 
+    def import_items(self, lid):
+        """Linhas de prévias de CSV (gf_imports.payload) que são deste contato: mesmo telefone/e-mail
+        ou, se ele não tem nenhum dos dois, mesmo nome e empresa. {lote: (todas as linhas, as dele)}."""
+        lead, info = self.lead(lid), self.profile(lid)
+        keys = {identity(lead['contact']), identity(info['email'])} - {''}
+        def mine(row):
+            if keys:
+                return bool(keys & {identity(row.get('contact', '')), identity(row.get('email', ''))})
+            return bool(norm(lead['company'])) and (norm(row.get('name', '')), norm(row.get('company', ''))) == (norm(lead['name']), norm(lead['company']))
+        found = {}
+        for record in self.db.execute("SELECT id,payload FROM gf_imports WHERE payload!='[]'"):
+            items = json.loads(record['payload'])
+            hits = [item for item in items if isinstance(item.get('row'), dict) and mine(item['row'])]
+            if hits:
+                found[record['id']] = (items, hits)
+        return found
+
     def delete_lead(self, user, lid, reason=None):
         """Apaga o contato e tudo que aponta para ele (pedido de exclusão da LGPD). Não tem volta.
 
@@ -386,8 +404,12 @@ class TeamStore(GrowthStore):
             raise ValueError('Contato não encontrado.')
         db = self.db
         tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        imports = self.import_items(lid)
         with db:
             db.execute('PRAGMA defer_foreign_keys=ON')
+            for batch, (items, hits) in imports.items():
+                db.execute('UPDATE gf_imports SET payload=? WHERE id=?',
+                           (json.dumps([i for i in items if i not in hits], ensure_ascii=False), batch))
             for table, column, subquery in self.LEAD_CHILDREN:
                 if table in tables:
                     db.execute(f'DELETE FROM "{table}" WHERE {column} IN ({subquery})', (lid,))  # noqa: S608
@@ -413,6 +435,9 @@ class TeamStore(GrowthStore):
         for table in sorted(tables - {'leads'}):
             if any(c[1] == 'lead_id' for c in db.execute(f'PRAGMA table_info("{table}")')):
                 found[table] = [dict(r) for r in db.execute(f'SELECT * FROM "{table}" WHERE lead_id=?', (lid,))]  # noqa: S608
+        imported = [{'import': batch, **item} for batch, (_, hits) in self.import_items(lid).items() for item in hits]
+        if imported:
+            found['gf_imports'] = imported
         self.audit(user, 'gf_lead_export', lid)
         return {'lead_id': lid, 'exported': stamp(), 'tables': {k: v for k, v in found.items() if v},
                 'not_included': 'Eventos no Google Agenda e conversas no WhatsApp do aparelho ficam nessas contas.'}
