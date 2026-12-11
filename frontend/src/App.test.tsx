@@ -4,6 +4,12 @@ import {render,screen,cleanup,waitFor,fireEvent,within,act} from '@testing-libra
 import userEvent from '@testing-library/user-event';
 import App from './App';
 import type {State,Lead} from './types';
+import {lock} from './secretNotes';
+
+vi.mock('./secretNotes',async original=>{
+ const real=await original<typeof import('./secretNotes')>();
+ return {...real,lock:vi.fn(real.lock)};
+});
 
 beforeAll(()=>{
  HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','')};
@@ -141,4 +147,15 @@ it('atualização automática da tela avisa o servidor que não é uso (inativid
  await userEvent.click(screen.getByRole('button',{name:'Atualizar dados'}));
  const manual=vi.mocked(fetch).mock.calls.at(-1)?.[1] as RequestInit;
  expect(manual.headers).not.toHaveProperty('X-SDR-Background');
+});
+it('tranca a nota confidencial ao sair e quando a sessão expira',async()=>{
+ const {data}=setup();render(<App/>);await screen.findByRole('heading',{name:'Visão geral'});
+ vi.mocked(lock).mockClear();
+ act(()=>{window.dispatchEvent(new Event('gf-session-expired'));});
+ expect(lock).toHaveBeenCalled();
+ await screen.findByRole('heading',{name:'Visão geral'});
+ vi.mocked(lock).mockClear();
+ data.user=undefined;
+ await userEvent.click(screen.getByRole('button',{name:'Sair'}));
+ await waitFor(()=>expect(lock).toHaveBeenCalled());
 });
