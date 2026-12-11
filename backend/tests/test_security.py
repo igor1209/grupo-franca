@@ -313,6 +313,20 @@ class HTTPSecurityTests(unittest.TestCase):
 
 
 
+class MfaKeyMissingTests(unittest.TestCase):
+    def test_startup_refused_when_enrolled_mfa_has_no_key(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(main,'BASE',Path(temp)), patch.object(main,'DB',Path(temp)/'sdr.sqlite3'):
+            store = TeamStore(Path(temp) / 'sdr.sqlite3')
+            uid = store.setup('Long.Test.Password.2030')
+            with store.db:
+                store.db.execute('INSERT INTO team_mfa(user_id,secret) VALUES (?,?)', (uid, b'x'*40))
+            store.db.close()
+            env = {k: v for k, v in os.environ.items() if k != 'GF_SECURITY_MFA_KEY'}
+            with patch.dict(os.environ, env, clear=True), self.assertRaises(RuntimeError):
+                with TestClient(main.app, base_url='http://127.0.0.1:8780'):
+                    pass
+
+
 class MfaKeyRotationTests(unittest.TestCase):
     def test_rotation_reseals_secrets_and_drops_pending_challenges(self):
         from backend import mfa

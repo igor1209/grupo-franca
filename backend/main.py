@@ -55,6 +55,10 @@ async def lifespan(app):
         backup.chmod(0o600)
         prune_backups(backup.parent)
     with_store = WorkspaceStore(DB)
+    if not mfa.enabled() and with_store.db.execute('SELECT 1 FROM team_mfa LIMIT 1').fetchone():
+        with_store.db.close()
+        # Sem a chave, o MFA se desligaria calado e a senha bastaria para entrar.
+        raise RuntimeError('Há autenticadores cadastrados, mas a chave de MFA (GF_SECURITY_MFA_KEY ou private/mfa.key) não foi carregada. Painel não iniciado.')
     with with_store.db:
         with_store.db.execute("UPDATE gf_mail SET status='unknown',error='O processo foi interrompido durante o envio. Confira a caixa de e-mail antes de reconciliar.' WHERE status='sending'")
     whatsapp.schema(with_store)
