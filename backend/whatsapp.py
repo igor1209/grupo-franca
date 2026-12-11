@@ -16,11 +16,12 @@ from .team import TeamStore, AccessError
 
 TEMPLATES = {
     'confirmation': 'Olá, {{nome_contato}}. Somos da {{empresa}}. Agradecemos pela conversa e pelo interesse em conhecer nosso trabalho. Podemos continuar o atendimento por aqui?',
-    'scheduling': 'Olá, {{nome_contato}}. Podemos agendar uma conversa para entender o cenário da sua empresa e avaliar como o Grupo França pode contribuir para a aquisição de clientes. Qual dia e horário funcionam melhor para você?',
+    'scheduling': 'Olá, {{nome_contato}}. Podemos agendar uma conversa para entender o cenário da sua empresa e avaliar como a {{empresa}} pode contribuir para a aquisição de clientes. Qual dia e horário funcionam melhor para você?',
     'qualification': 'Olá, {{nome_contato}}. Para direcionarmos nossa conversa, qual é hoje o principal desafio da {{empresa_contato}} na aquisição de clientes?',
     'return': 'Olá, {{nome_contato}}. Somos da {{empresa}}. Estamos retomando nosso contato para saber se podemos dar continuidade à conversa sobre a aquisição de clientes. Este é um bom momento para conversarmos?',
 }
 VARIABLES = {'nome_contato', 'empresa', 'empresa_contato', 'agente'}
+SECRET_ENV = re.compile(r'^(GF_|OPENAI|TWILIO)|KEY|SECRET|TOKEN|PASSWORD|CREDENTIAL', re.I)
 
 
 def phone(value):
@@ -66,7 +67,9 @@ class Bridge:
             if not shutil.which('node') or not (self.root/'whatsapp_bridge/node_modules/whatsapp-web.js').exists():
                 raise ValueError('Instale o Node.js 22.12 ou superior, execute npm ci na pasta whatsapp_bridge e reinicie a plataforma.')
             import os
-            env={**os.environ,'GF_WA_SESSION_DIR':str(self.base/'whatsapp_sessions')}
+            # O conector só precisa do ambiente do sistema: chaves (MFA, OpenAI, banco...) não vão para o Node.
+            env={k:v for k,v in os.environ.items() if not SECRET_ENV.search(k)}
+            env['GF_WA_SESSION_DIR']=str(self.base/'whatsapp_sessions')
             flags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0
             proc=subprocess.Popen([shutil.which('node'),str(self.root/'whatsapp_bridge/bridge.mjs')],  # noqa: S603
                 cwd=self.root/'whatsapp_bridge',env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
@@ -180,7 +183,7 @@ def render(store,cid,kind,lid):
     if lead['blocked']:raise ValueError('Contato bloqueado. O envio não é permitido.')
     row=store.db.execute('SELECT body FROM wa_templates WHERE connection_id=? AND kind=?',(cid,kind)).fetchone()
     text=row[0] if row else TEMPLATES[kind]
-    values={'nome_contato':lead['name'],'empresa':'Grupo França','empresa_contato':lead['company'],'agente':'França IA'}
+    values={'nome_contato':lead['name'],'empresa':store.config()['company'],'empresa_contato':lead['company'],'agente':'França IA'}
     def replace(match):
         key=match[1]
         if key not in values:raise ValueError('Variável não reconhecida: '+key)

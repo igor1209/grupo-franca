@@ -389,4 +389,31 @@ class WhatsAppConnectorSetupTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError,r'Node\.js 22\.12.*npm ci'):
                     bridge.start()
 
+    def test_node_connector_does_not_inherit_secret_keys(self):
+        import io
+        with tempfile.TemporaryDirectory() as temp:
+            (Path(temp)/'whatsapp_bridge/node_modules/whatsapp-web.js').mkdir(parents=True)
+            bridge=whatsapp.Bridge(temp,temp,Path(temp)/'sdr.sqlite3')
+            fake=type('P',(),{'poll':lambda self:None,'stdout':io.StringIO('')})()
+            secrets={'GF_SECURITY_MFA_KEY':'m','GF_VOICE_OPENAI_API_KEY':'o','OPENAI_API_KEY':'o','GF_DB_KEY_FILE':'k'}
+            with patch.dict('os.environ',{**secrets,'PATH':'/usr/bin','HOME':temp}), \
+                 patch('backend.whatsapp.shutil.which',return_value='/usr/bin/node'), \
+                 patch('backend.whatsapp.subprocess.Popen',return_value=fake) as popen:
+                bridge.start()
+            env=popen.call_args.kwargs['env']
+            self.assertFalse(set(secrets)&set(env))
+            self.assertEqual((env['PATH'],env['GF_WA_SESSION_DIR']),('/usr/bin',str(Path(temp)/'whatsapp_sessions')))
+
+    def test_message_uses_the_company_name_from_settings(self):
+        with tempfile.TemporaryDirectory() as temp:
+            store=TeamStore(Path(temp)/'sdr.sqlite3')
+            whatsapp.schema(store)
+            store.save_config({**store.config(),'company':'Empresa Configurada'})
+            lid=store.create('Ana','Cliente','81999990013')
+            for kind in ('confirmation','scheduling'):
+                _,text=whatsapp.render(store,'c1',kind,lid)
+                self.assertIn('Empresa Configurada',text)
+                self.assertNotIn('Grupo França',text)
+            store.db.close()
+
 if __name__=='__main__': unittest.main()
