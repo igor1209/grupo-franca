@@ -536,7 +536,8 @@ class TeamStore(GrowthStore):
             if not isinstance(active,bool) or not isinstance(permissions,list) or any(p not in PERMISSIONS for p in permissions) or not 0<=goal<=100000: raise ValueError('Confira permissões e meta mensal.')
             with self.db:
                 self.db.execute('UPDATE team_users SET active=?,permissions=?,target=? WHERE id=?',(int(active),json.dumps(permissions),goal,uid))
-                self.db.execute('DELETE FROM team_sessions WHERE user_id=?',(uid,))
+                if active!=bool(target['active']) or set(permissions)!=set(json.loads(target['permissions'])):  # só a meta mudou: a sessão continua
+                    self.db.execute('DELETE FROM team_sessions WHERE user_id=?',(uid,))
         elif action=='team_user_password':
             encoded=password_hash(data.get('password'))
             with self.db:

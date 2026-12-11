@@ -105,6 +105,8 @@ class TeamAPITests(unittest.TestCase):
         self.assertEqual(self.state(self.ana)['leads'][0]['blocked'],1)
 
     def test_permission_revocation_and_deactivation_invalidate_session(self):
+        self.assertEqual(self.post(self.manager,{'action':'team_user_update','user_id':self.a,'target':12}).status_code,200)
+        self.assertEqual(self.ana.get('/api/state',headers=self.headers).status_code,200)  # só a meta: continua conectada
         self.post(self.manager,{'action':'team_user_update','user_id':self.a,'permissions':[],'active':True})
         self.assertEqual(self.ana.get('/api/state',headers=self.headers).status_code,401)
         self.ana.post('/api/auth/login',json={'username':'ana','password':'Changed.Password.2030'},headers=self.headers)
