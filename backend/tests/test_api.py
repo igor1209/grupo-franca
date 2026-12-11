@@ -78,6 +78,15 @@ class MigrationAPITests(unittest.TestCase):
         self.assertEqual(self.post({'action':'notes','id':self.lid,'followup':'2020-01-01T10:00'}).status_code,400)
         self.assertEqual(self.client.get('/api/contact?id=999999',headers=self.headers).status_code,404)
 
+    def test_overdue_followup_does_not_block_saving_notes(self):
+        with closing(sqlite3.connect(main.DB)) as db, db:
+            db.execute("UPDATE leads SET followup='2020-01-01T10:00:00' WHERE id=?",(self.lid,))
+        saved=self.post({'action':'notes','id':self.lid,'notes':'Ligou de volta','followup':'2020-01-01T10:00'})
+        self.assertEqual(saved.status_code,200,saved.text)
+        lead=next(l for l in self.state()['leads'] if l['id']==self.lid)
+        self.assertEqual((lead['notes'],lead['followup']),('Ligou de volta','2020-01-01T10:00:00'))
+        self.assertEqual(self.post({'action':'notes','id':self.lid,'notes':'x','followup':'2020-01-02T10:00'}).status_code,400)
+
     def test_pausing_automatic_mode_does_not_wait_for_network_operation_lock(self):
         main.RUNTIME.automation['enabled']=True
         main.service.lock.acquire()

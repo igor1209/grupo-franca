@@ -627,9 +627,11 @@ class CommercialService:
             if value:
                 from datetime import datetime
                 dt = datetime.fromisoformat(value)
-                if dt <= now() or lead['blocked']:
+                # Retorno já salvo e não alterado: vencido não impede salvar as notas.
+                unchanged = bool(lead['followup']) and dt == datetime.fromisoformat(lead['followup'])
+                if not unchanged and (dt <= now() or lead['blocked']):
                     raise ValueError('O retorno deve ser futuro e o contato deve estar disponível.')
-                value = dt.isoformat()
+                value = lead['followup'] if unchanged else dt.isoformat()
             store.update(lid, notes=str(data.get('notes',''))[:20000], followup=value)
         elif action == 'pause':
             if lead['blocked']:
