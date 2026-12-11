@@ -1,6 +1,6 @@
 import {api} from './api';
 
-export type LiveNotice = {status:string;elapsed:number;heard?:string;latencyMs?:number};
+export type LiveNotice = {status:string;elapsed:number;heard?:string;latencyMs?:number;audioBlocked?:boolean};
 
 const ICE_WAIT_MS = 3000;
 const AUDIO_ON = 0.02;
@@ -8,6 +8,7 @@ const AUDIO_ON = 0.02;
  *  closed so a stuck model cannot keep billing in silence. Heuristic, tuned by test. */
 export const SLOW_MS = 5000;
 export const STALL_MS = 25000;
+const AUDIO_BLOCKED = 'O navegador bloqueou o som da Luiza. Clique em "Liberar áudio".';
 const DELEGATION_NOTE = 'Nenhuma consulta ao backend está disponível nesta versão. '
   + 'Responda agora, direto e em poucas palavras, com o que já sabe, sem prometer consulta ou registro.';
 
@@ -34,6 +35,7 @@ export class LiveVoiceSession {
   private slowFlagged=false;
   private serverTools=false;
   private replied=false;
+  private audioBlocked=false;
 
   constructor(private notify:(n:LiveNotice)=>void,private onClosed:()=>void,private leadId?:number){}
 
@@ -61,9 +63,13 @@ export class LiveVoiceSession {
       await this.iceComplete(pc);
       this.say('Conectando à Luiza');
       const answer=await api<{sdp:string;max_seconds:number;cid?:string;tools?:boolean}>('/api/voice-live/session',{sdp:pc.localDescription?.sdp,...(this.leadId?{lead_id:this.leadId}:{})});
-      if(this.closed)return;
-      this.maxSeconds=answer.max_seconds||900;
       this.cid=answer.cid||'';
+      if(this.closed){
+        // Encerrada enquanto a sessão abria: o stop() saiu sem o cid, então avisa agora (senão a OpenAI fica aberta).
+        if(this.cid)await api('/api/voice-live/stop',{cid:this.cid}).catch(()=>undefined);
+        return;
+      }
+      this.maxSeconds=answer.max_seconds||900;
       this.serverTools=Boolean(answer.tools);
       await pc.setRemoteDescription({type:'answer',sdp:answer.sdp});
       this.started=Date.now();
@@ -71,6 +77,7 @@ export class LiveVoiceSession {
       this.timer=setInterval(()=>{
         if((Date.now()-this.started)/1000>=this.maxSeconds)void this.stop();
         else if(this.watchdog())return;
+        else if(this.audioBlocked)this.say(AUDIO_BLOCKED,{audioBlocked:true});
         else this.say('Conversando com a Luiza',{heard:this.heard});
       },1000);
       this.say('Conversando com a Luiza');
@@ -111,7 +118,7 @@ export class LiveVoiceSession {
   private playRemote(stream:MediaStream){
     const audio=this.audio=new Audio();
     audio.autoplay=true;audio.srcObject=stream;
-    void audio.play().catch(()=>this.say('Clique na página para liberar o áudio do navegador'));
+    void audio.play().catch(()=>{this.audioBlocked=true;this.say(AUDIO_BLOCKED,{audioBlocked:true});});
     try{
       const context=this.context=new AudioContext();
       const analyser=context.createAnalyser();
@@ -158,6 +165,13 @@ export class LiveVoiceSession {
     }else if(event.type==='session.closed'){
       void this.stop();
     }
+  }
+
+  /** O navegador bloqueou o som até um clique: chamado pelo botão "Liberar áudio". */
+  async unlockAudio(){
+    await this.audio?.play();
+    this.audioBlocked=false;
+    this.say('Conversando com a Luiza',{heard:this.heard});
   }
 
   private async fail(message:string){

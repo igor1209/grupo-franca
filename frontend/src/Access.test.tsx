@@ -2,10 +2,10 @@
 import {afterEach,expect,it,vi} from 'vitest';
 import {cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react';
 import {Access} from './Access';
-import {api,connect} from './api';
+import {api,connect,text} from './api';
 import type {Session} from './types';
 
-vi.mock('./api',()=>({api:vi.fn(),connect:vi.fn()}));
+vi.mock('./api',()=>({api:vi.fn(),connect:vi.fn(),text:vi.fn()}));
 afterEach(()=>{cleanup();vi.clearAllMocks();});
 
 const session:Session={token:'local-csrf',setup_required:false,user:null};
@@ -28,7 +28,12 @@ it('requires enrollment and displays recovery codes only after TOTP confirmation
   fireEvent.submit(screen.getByRole('button',{name:'Confirmar código'}).closest('form')!);
   expect(await screen.findByText('recovery-one')).toBeTruthy();
   expect(ready).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button',{name:'Guardei os códigos; continuar'}));
+  const proceed=screen.getByRole('button',{name:'Guardei os códigos; continuar'}) as HTMLButtonElement;
+  expect(proceed.disabled).toBe(true);
+  fireEvent.click(screen.getByRole('button',{name:'Baixar códigos'}));
+  expect(text).toHaveBeenCalledWith('codigos-recuperacao.txt','recovery-one');
+  fireEvent.click(screen.getByLabelText('Guardei os códigos em local seguro'));
+  fireEvent.click(proceed);
   await waitFor(()=>expect(ready).toHaveBeenCalledOnce());
 });
 
@@ -40,4 +45,13 @@ it('resumes a pending MFA challenge after page reload',async()=>{
   fireEvent.submit(screen.getByRole('button',{name:'Confirmar código'}).closest('form')!);
   await waitFor(()=>expect(api).toHaveBeenCalledWith('/api/auth/mfa-verify',{code:'123456'}));
   await waitFor(()=>expect(ready).toHaveBeenCalledOnce());
+});
+
+it('sai da tela do código e volta ao login',async()=>{
+  vi.mocked(api).mockResolvedValue({ok:true} as never);
+  vi.mocked(connect).mockResolvedValue(session);
+  const ready=vi.fn();render(<Access session={{...session,mfa_pending:true,mfa_setup:false}} onReady={ready}/>);
+  fireEvent.click(screen.getByRole('button',{name:'Voltar ao login'}));
+  await waitFor(()=>expect(api).toHaveBeenCalledWith('/api/auth/logout',{}));
+  expect(await screen.findByLabelText('Usuário')).toBeTruthy();
 });

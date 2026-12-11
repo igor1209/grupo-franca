@@ -9,15 +9,20 @@ const STATUS: Record<Proposal['status'], string> = {pendente: 'Pendente', aprova
 /** Fila de propostas dos agentes. Só o gerente vê; nada muda no CRM sem clique aqui. */
 export function Approvals({state, act, busy}: {state: State; act: Action; busy: boolean}) {
   const [reasons, setReasons] = useState<Record<number, string>>({});
+  const [confirming, setConfirming] = useState<number | null>(null), [done, setDone] = useState('');
   const items = state.proposals ?? [];
   const pending = items.filter(p => p.status === 'pendente').length;
-  const decide = (p: Proposal, approve: boolean) =>
-    act({action: approve ? 'gf_proposal_approve' : 'gf_proposal_reject', proposal: p.id, motivo: reasons[p.id] ?? ''});
+  const decide = async (p: Proposal, approve: boolean) => {
+    setConfirming(null);
+    if (await act({action: approve ? 'gf_proposal_approve' : 'gf_proposal_reject', proposal: p.id, motivo: reasons[p.id] ?? ''}))
+      setDone(approve ? `Temperatura de ${p.company || p.name} atualizada para ${LEVEL[p.valor_proposto]}.` : `Proposta de ${p.company || p.name} rejeitada.`);
+  };
 
   return (
     <>
       <Header title="Aprovações" description={`${pending} proposta(s) de temperatura aguardando sua decisão. Nada muda no CRM sem sua aprovação.`} />
       <section className="card work-pad">
+        {done && <p role="status">{done}</p>}
         {items.length === 0 ? (
           <Empty title="Nenhuma proposta" description="Quando um agente sugerir uma temperatura, ela aparece aqui." />
         ) : (
@@ -40,8 +45,14 @@ export function Approvals({state, act, busy}: {state: State; act: Action; busy: 
                     <label>Motivo (opcional, usado se rejeitar)
                       <textarea maxLength={500} rows={2} value={reasons[p.id] ?? ''} onChange={e => setReasons({...reasons, [p.id]: e.target.value})} />
                     </label>
-                    <Button variant="primary" disabled={busy} onClick={() => decide(p, true)}>Aprovar</Button>
-                    <Button disabled={busy} onClick={() => decide(p, false)}>Rejeitar</Button>
+                    {confirming === p.id ? <>
+                      <p role="alert">Mudar a temperatura oficial de {LEVEL[p.valor_anterior || p.valor_base]} para {LEVEL[p.valor_proposto]}?</p>
+                      <Button variant="primary" disabled={busy} onClick={() => void decide(p, true)}>Confirmar aprovação</Button>
+                      <Button disabled={busy} onClick={() => setConfirming(null)}>Voltar</Button>
+                    </> : <>
+                      <Button variant="primary" disabled={busy} onClick={() => setConfirming(p.id)}>Aprovar</Button>
+                      <Button disabled={busy} onClick={() => void decide(p, false)}>Rejeitar</Button>
+                    </>}
                   </div>
                 ) : (
                   <p className="approval-decided">{p.decided_at ? date(p.decided_at) : ''}{p.motivo ? ` · ${p.motivo}` : ''}</p>

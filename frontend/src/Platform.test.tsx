@@ -243,3 +243,41 @@ it("avisa o sucesso ao criar e ao editar um contato", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Salvar contato" }));
   await waitFor(() => expect(notify).toHaveBeenCalledWith("Contato atualizado."));
 });
+it("mostra carregamento e oferece tentar de novo quando a análise falha", async () => {
+  const report = { counts: {}, cohort: {}, approached: 0, daily: {}, sources: [], failures: 0 };
+  const act = vi.fn(async (_data: Record<string, unknown>) => null as Record<string, unknown> | null);
+  render(<Growth {...props()} state={fixture()} act={act} />);
+  expect(screen.getByText("Carregando análise…")).toBeTruthy();
+  const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+  act.mockResolvedValueOnce(report);
+  fireEvent.click(retry);
+  await screen.findByText("Contatos com envio real");
+  expect(screen.queryByRole("button", { name: "Tentar de novo" })).toBeNull();
+});
+it("pede confirmação antes de cancelar rascunho e remover resposta aprovada", async () => {
+  const state = fixture() as State & { commercial: { mail: unknown[]; knowledge: unknown[] } };
+  state.commercial.mail = [{ id: "out1", lead_id: 1, direction: "out", recipient: "ana@example.test", subject: "A", body: "B", mode: "manual", status: "draft", error: "", created: state.now }];
+  state.commercial.knowledge = [{ id: 3, question: "Preço?", answer: "Depende do escopo." }];
+  const act = vi.fn(async (_data: Record<string, unknown>) => ({ ok: true }));
+  const ask = vi.fn(() => false);
+  vi.stubGlobal("confirm", ask);
+  const mail = render(<Integrations {...props()} state={state} act={act} />);
+  fireEvent.click(screen.getByRole("button", { name: "Cancelar rascunho" }));
+  mail.unmount();
+  render(<FrancaAI {...props()} state={state} act={act} />);
+  fireEvent.click(screen.getByRole("button", { name: "Remover resposta aprovada" }));
+  expect(ask).toHaveBeenCalledTimes(2);
+  expect(act.mock.calls.some(([d]) => d.action === "gf_mail_cancel" || d.remove)).toBe(false);
+  ask.mockReturnValue(true);
+  fireEvent.click(screen.getByRole("button", { name: "Remover resposta aprovada" }));
+  await waitFor(() => expect(act).toHaveBeenCalledWith({ action: "gf_knowledge", remove: 3 }));
+});
+it("conecta o Google só pela Agenda, sem token manual em Integrações", () => {
+  render(<Integrations {...props()} state={fixture()} act={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", { name: "Configurar conexões" }));
+  expect(screen.getByLabelText(/ID da agenda/)).toBeTruthy();
+  expect(screen.queryByLabelText(/Refresh token/)).toBeNull();
+  expect(screen.queryByLabelText(/Client secret/)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Preparar autorização Google" })).toBeNull();
+  expect(screen.getByText(/Agenda → Configurações/)).toBeTruthy();
+});

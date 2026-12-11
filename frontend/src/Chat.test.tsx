@@ -45,3 +45,16 @@ it('does not discard unsaved notes when an incoming message updates the lead',()
  rerender(<Inbox {...actions} state={state} selected={1} detail={{...detail,lead:{...detail.lead,updated:'2026-10-30T10:01:00'}}}/>);
  expect((screen.getByRole('textbox',{name:/NOTAS INTERNAS/}) as HTMLTextAreaElement).value).toBe('Nota ainda não salva');
 });
+it('guarda o rascunho das notas ao trocar de contato e devolve ao voltar',()=>{
+ const {state,detail}=fixture(),actions=props();
+ const bia={...detail.lead,id:2,name:'Bia'};
+ const other={...detail,lead:bia,messages:[]};
+ const withBia={...state,leads:[...state.leads,bia]} as State;
+ const {rerender}=render(<Inbox {...actions} state={withBia} selected={1} detail={detail}/>);
+ fireEvent.change(screen.getByLabelText(/NOTAS INTERNAS/),{target:{value:'Rascunho da Ana'}});
+ rerender(<Inbox {...actions} state={withBia} selected={2} detail={other}/>);
+ expect((screen.getByRole('textbox',{name:/NOTAS INTERNAS/}) as HTMLTextAreaElement).value).toBe('');
+ rerender(<Inbox {...actions} state={withBia} selected={1} detail={detail}/>);
+ expect((screen.getByRole('textbox',{name:/NOTAS INTERNAS/}) as HTMLTextAreaElement).value).toBe('Rascunho da Ana');
+ expect(screen.getByText(/não salvas/)).toBeTruthy();
+});

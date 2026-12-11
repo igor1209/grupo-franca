@@ -51,3 +51,11 @@ it('CRM meeting details include contact information instead of private busy noti
  expect(screen.getByText('Contato Teste')).toBeTruthy();expect(screen.getByText('5581999990000')).toBeTruthy();expect(screen.getByText('contato@example.test')).toBeTruthy();expect(screen.getByText('Ampliar o comercial')).toBeTruthy();expect(screen.getByRole('button',{name:'Reagendar'})).toBeTruthy();
  expect(screen.queryByText(/Os detalhes pessoais não são exibidos/)).toBeNull();
 });
+it('mantém os eventos na tela enquanto atualiza, sem piscar vazia',async()=>{
+ const {fetch}=mount();
+ await screen.findByRole('button',{name:'Empresa Ana 09:00 – 09:30'});
+ fetch.mockImplementationOnce(()=>new Promise(()=>{}));
+ fireEvent.click(screen.getByTitle('Atualizar agenda'));
+ expect(await screen.findByText('Carregando agenda…')).toBeTruthy();
+ expect(screen.getByRole('button',{name:'Empresa Ana 09:00 – 09:30'})).toBeTruthy();
+});

@@ -59,6 +59,9 @@ export function csv(name: string, headers: string[], rows: unknown[][]) {
 export function json(name: string, data: unknown) {
   save(name, new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
 }
+export function text(name: string, content: string) {
+  save(name, new Blob([content], { type: "text/plain;charset=utf-8" }));
+}
 function save(name: string, blob: Blob) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");

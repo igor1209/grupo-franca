@@ -50,7 +50,7 @@ export function VisualAgenda({state,act,busy,notify,open}:{state:State;act:Actio
  useEffect(()=>{
   const seq=++request.current;let live=true;
   if(!allowed)return;
-  setLoading(true);setFeed({events:[],connected,error:''});
+  setLoading(true);setFeed(f=>({...f,connected,error:''}));  // mantém os eventos até a resposta: a grade não pisca vazia
   api<Feed>('/api/calendar?'+new URLSearchParams({start:range.start+'T00:00:00',end:range.end+'T00:00:00'})).then(value=>{if(live&&seq===request.current)setFeed(value)}).catch(()=>{if(live&&seq===request.current)setFeed({events:[],connected,error:'Não foi possível carregar a agenda. Tente atualizar.'})}).finally(()=>{if(live&&seq===request.current)setLoading(false)});
   return()=>{live=false};
  },[range.start,range.end,reload,connected,allowed]);

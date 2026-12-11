@@ -425,6 +425,9 @@ export function Inbox({
   );
 }
 
+// Rascunhos não salvos por contato: trocar de contato não perde o que foi digitado (só na memória da aba).
+const drafts = new Map<number, { notes: string; followup: string }>();
+
 function Notes({
   lead,
   act,
@@ -436,8 +439,10 @@ function Notes({
   busy: boolean;
   notify: (text: string) => void;
 }) {
-  const [notes, setNotes] = useState(lead.notes);
-  const [followup, setFollowup] = useState(lead.followup.slice(0, 16));
+  const [notes, setNotes] = useState(drafts.get(lead.id)?.notes ?? lead.notes);
+  const [followup, setFollowup] = useState(
+    drafts.get(lead.id)?.followup ?? lead.followup.slice(0, 16),
+  );
   const saved = useRef({
     notes: lead.notes,
     followup: lead.followup.slice(0, 16),
@@ -451,6 +456,10 @@ function Notes({
     saved.current = { notes: lead.notes, followup: lead.followup.slice(0, 16) };
   }, [lead.notes, lead.followup]);
   const dirty = notes !== lead.notes || followup !== lead.followup.slice(0, 16);
+  useEffect(() => {
+    if (dirty) drafts.set(lead.id, { notes, followup });
+    else drafts.delete(lead.id);
+  }, [dirty, lead.id, notes, followup]);
   return (
     <form
       className="notes-form"
@@ -484,7 +493,7 @@ function Notes({
         Salvar ficha
       </Button>
       <small>
-        Salve antes de trocar de contato. Retornos não geram envios automáticos.
+        O rascunho fica guardado se você trocar de contato; só vale depois de salvar. Retornos não geram envios automáticos.
       </small>
     </form>
   );

@@ -55,7 +55,11 @@ class TeamAPITests(unittest.TestCase):
         self.assertEqual([l['id'] for l in self.state(self.ana)['leads']],[self.la])
         self.assertEqual(self.state(self.ana)['team']['stages'][str(self.la)],'new')
         self.assertEqual({l['id'] for l in self.state(self.manager)['leads']},{self.la,self.lb})
-        self.assertEqual(self.ana.get('/api/contact?id='+str(self.lb),headers=self.headers).status_code,403)
+        # Contato de outra carteira responde igual a um inexistente: não revela quais IDs existem.
+        other=self.ana.get('/api/contact?id='+str(self.lb),headers=self.headers)
+        missing=self.ana.get('/api/contact?id=999999',headers=self.headers)
+        self.assertEqual((other.status_code,other.json()),(missing.status_code,missing.json()))
+        self.assertEqual(other.status_code,404)
         self.assertNotIn('Cliente Bia',json.dumps(self.state(self.ana)))
         self.assertEqual(self.post(self.ana,{'action':'notes','id':self.lb,'notes':'invadido'}).status_code,403)
         self.assertEqual(self.post(self.ana,{'action':'team_move','id':self.lb,'stage':'won'}).status_code,403)
@@ -295,6 +299,28 @@ class TeamAPITests(unittest.TestCase):
         self.assertIsNone(rows[0][0])
         self.assertEqual(json.loads(rows[0][1]),{'deleted_id':self.la})
         self.assertNotIn('Cliente Ana',json.dumps(rows))
+
+    def test_emergency_stop_of_automation_is_audited(self):
+        self.assertEqual(self.post(self.manager,{'action':'gf_automation','enabled':False}).status_code,200)
+        with closing(sqlite3.connect(self.base/'sdr.sqlite3')) as db:
+            rows=db.execute("SELECT detail FROM team_audit WHERE action='gf_automation'").fetchall()
+        self.assertEqual([json.loads(r[0]) for r in rows],[{'enabled':False}])
+
+    def test_unexpected_failure_is_internal_not_external(self):
+        with patch.object(main.service,'execute',side_effect=RuntimeError('bug')):
+            response=self.post(self.manager,{'action':'gf_knowledge'})
+        self.assertEqual(response.status_code,500)
+        self.assertNotIn('bug',response.text)
+        with patch.object(main.service,'execute',side_effect=OSError('rede')):
+            self.assertEqual(self.post(self.manager,{'action':'gf_knowledge'}).status_code,502)
+
+    def test_audit_report_shows_up_to_500_rows(self):
+        with closing(sqlite3.connect(self.base/'sdr.sqlite3')) as db:
+            db.executemany("INSERT INTO team_audit(actor_id,lead_id,action,detail,created) VALUES (1,NULL,'notes','{}',?)",
+                           [('2030-11-01T09:00:00',)]*600)
+            db.commit()
+        report=self.post(self.manager,{'action':'team_management','start':'2030-11-01','end':'2030-11-01'}).json()
+        self.assertEqual(len(report['audit']),500)
 
     def test_manager_exports_everything_about_one_contact(self):
         """LGPD art. 18: cópia dos dados do titular, só dele, sem o registro interno da equipe."""
