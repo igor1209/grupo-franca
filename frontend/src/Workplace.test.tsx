@@ -75,6 +75,7 @@ function fixture() {
       permission_labels: {
         move: "Mover oportunidades",
         create: "Cadastrar contatos",
+        cadence: "Executar cadências",
       },
     },
     commercial: {
@@ -196,6 +197,8 @@ it("only creates employee accounts from the manager form", async () => {
   render(<Management state={state} act={act} busy={false} />);
   fireEvent.click(screen.getByRole("button", { name: "Usuários" }));
   fireEvent.click(screen.getByRole("button", { name: "Novo funcionário" }));
+  expect(screen.getByLabelText("Cadastrar contatos")).toBeTruthy();
+  expect(screen.queryByLabelText("Executar cadências")).toBeNull();
   fireEvent.change(screen.getByLabelText("Nome", { exact: true }), {
     target: { value: "Bia" },
   });

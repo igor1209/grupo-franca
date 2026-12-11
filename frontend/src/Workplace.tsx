@@ -904,7 +904,8 @@ export function Management({ state, act: run, busy }: Props) {
             )}
             <fieldset className="work-permissions">
               <legend>Permissões</legend>
-              {Object.entries(state.team?.permission_labels || {}).map(
+              {/* Cadências ficam só com o gerente (a tela Fluxo de cadência é dele): a opção não faria nada ao vendedor. */}
+              {Object.entries(state.team?.permission_labels || {}).filter(([key]) => key !== "cadence").map(
                 ([key, label]) => (
                   <label key={key}>
                     <input
