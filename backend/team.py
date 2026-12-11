@@ -188,7 +188,7 @@ class TeamStore(GrowthStore):
     def users(self):
         return [self.public_user(r) for r in self.db.execute('SELECT * FROM team_users ORDER BY role,name,id')]
 
-    def current_user(self, token):
+    def current_user(self, token, touch=True):
         hashed = hashlib.sha256(token.encode()).hexdigest()
         current = time.time()
         row = self.db.execute('''SELECT u.*,s.mfa_verified FROM team_sessions s JOIN team_users u ON u.id=s.user_id
@@ -196,7 +196,7 @@ class TeamStore(GrowthStore):
             (hashed, current, current)).fetchone()
         if row and mfa.enabled() and not row['mfa_verified']:
             return None
-        if row:
+        if row and touch:  # atualização automática da tela não conta como uso
             with self.db:
                 self.db.execute('UPDATE team_sessions SET last_seen=?,idle_expires=MIN(expires,?) WHERE token=?',
                                 (current, current + SESSION_IDLE_SECONDS, hashed))

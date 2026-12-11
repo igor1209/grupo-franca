@@ -233,6 +233,20 @@ class HTTPSecurityTests(unittest.TestCase):
             self.assertIsNone(self.client.get('/api/session').json()['user'])
             self.assertEqual(self.client.post('/api/auth/mfa-start',json={},headers=headers).status_code,200)
 
+    def test_background_refresh_does_not_extend_idle_session(self):
+        headers={'X-SDR-Token':self.token}
+        self.client.post('/api/auth/setup',json={'password':'Safe.Manager.Password.2030'},headers=headers)
+        def idle():
+            with sqlite3.connect(self.base/'sdr.sqlite3') as db:
+                return db.execute('SELECT idle_expires FROM team_sessions').fetchone()[0]
+        with sqlite3.connect(self.base/'sdr.sqlite3') as db:
+            db.execute('UPDATE team_sessions SET idle_expires=?',(time.time()+60,))
+        before=idle()
+        self.assertEqual(self.client.get('/api/state',headers={**headers,'X-SDR-Background':'1'}).status_code,200)
+        self.assertEqual(idle(),before)
+        self.assertEqual(self.client.get('/api/state',headers=headers).status_code,200)
+        self.assertGreater(idle(),before+600)
+
     def test_mfa_failures_count_per_user_across_new_logins(self):
         """Entrar de novo com a senha não pode zerar as tentativas de código."""
         mfa_key=base64.urlsafe_b64encode(bytes(range(32))).decode()

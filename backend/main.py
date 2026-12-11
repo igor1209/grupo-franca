@@ -106,7 +106,8 @@ async def local_session(request: Request, call_next):
         if request.url.path != '/api/session' and not request.url.path.startswith('/api/auth/'):
             store = WorkspaceStore(DB)
             try:
-                user = store.current_user(request.cookies.get('gf_session',''))
+                user = store.current_user(request.cookies.get('gf_session',''),
+                                          touch=request.headers.get('x-sdr-background')!='1')
                 if not user:
                     return JSONResponse({'error':'Entre na sua conta para continuar.'},401)
                 if user['must_change']:

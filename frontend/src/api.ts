@@ -1,5 +1,6 @@
 let token = "";
-export async function api<T>(path: string, data?: unknown): Promise<T> {
+// background: atualização automática da tela; o servidor não conta como uso (a sessão expira por inatividade).
+export async function api<T>(path: string, data?: unknown, background = false): Promise<T> {
   let response: Response;
   // O servidor processa uma ação por vez e responde 409 quando há outra em andamento (ex.: a tela
   // dispara duas leituras ao abrir). Repete até 3 vezes em vez de mostrar erro ao usuário.
@@ -7,7 +8,7 @@ export async function api<T>(path: string, data?: unknown): Promise<T> {
     try {
       response = await fetch(path, {
         method: data ? "POST" : "GET",
-        headers: { "Content-Type": "application/json", "X-SDR-Token": token },
+        headers: { "Content-Type": "application/json", "X-SDR-Token": token, ...(background ? { "X-SDR-Background": "1" } : {}) },
         body: data ? JSON.stringify(data) : undefined,
       });
     } catch {

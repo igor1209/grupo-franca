@@ -33,7 +33,7 @@ export default function App(){
   const [toast,setToast]=useState<{text:string;error:boolean}|null>(null);
   const [confirmation,setConfirmation]=useState<{text:string;data:Record<string,unknown>;label?:string;done?:()=>void}|null>(null);
   const notify=useCallback((text:string,error=false)=>setToast({text,error}),[]);
-  const load=useCallback(async()=>{setState(await api<State>('/api/state'));setError('');},[]);
+  const load=useCallback(async(background=false)=>{setState(await api<State>('/api/state',undefined,background));setError('');},[]);
   useEffect(()=>{
     document.documentElement.dataset.theme='dark';
     connect().then(async s=>{setSession(s);if(s.user&&!s.user.must_change){
@@ -44,7 +44,7 @@ export default function App(){
     window.addEventListener('gf-session-expired',expired);
     return()=>window.removeEventListener('gf-session-expired',expired);
   },[load]);
-  useEffect(()=>{if(!state?.user)return;const timer=setInterval(()=>{if(!busy)void load().catch(()=>{});},15000);return()=>clearInterval(timer);},[Boolean(state?.user),busy,load]);
+  useEffect(()=>{if(!state?.user)return;const timer=setInterval(()=>{if(!busy)void load(true).catch(()=>{});},15000);return()=>clearInterval(timer);},[Boolean(state?.user),busy,load]);
   useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(null),5000);return()=>clearTimeout(timer);},[toast]);
   const act:Action=async data=>{
     setBusy(true);

@@ -54,12 +54,12 @@ const errorText = (e:unknown) => e instanceof Error ? e.message : 'Não foi poss
 
 function useVoice(enabled:boolean,query='') {
   const [data,setData]=useState<Snapshot|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
-  const refresh=useCallback(async()=>{
+  const refresh=useCallback(async(background=false)=>{
     if(!enabled)return;
-    try{const result=await api<Snapshot>('/api/voice'+query);if(!result?.readiness)throw new Error('Não foi possível carregar a voz. Atualize a plataforma.');setData(result);setError('');}
+    try{const result=await api<Snapshot>('/api/voice'+query,undefined,background);if(!result?.readiness)throw new Error('Não foi possível carregar a voz. Atualize a plataforma.');setData(result);setError('');}
     catch(e){setError(errorText(e));}
   },[enabled,query]);
-  useEffect(()=>{void refresh();const timer=setInterval(()=>void refresh(),10000);return()=>clearInterval(timer);},[refresh]);
+  useEffect(()=>{void refresh();const timer=setInterval(()=>void refresh(true),10000);return()=>clearInterval(timer);},[refresh]);
   const action=async(op:string,body:unknown)=>{
     setBusy(true);setError('');
     try{const result=await api<Record<string,unknown>>('/api/voice/'+op,body);await refresh();return result;}

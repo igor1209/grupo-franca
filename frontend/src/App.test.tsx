@@ -122,3 +122,16 @@ it('exclui de vez um contato só depois da confirmação destrutiva',async()=>{
  await waitFor(()=>expect(screen.queryByRole('heading',{name:'Ana'})).toBeNull());
  expect(await screen.findByText('Contato excluído.')).toBeTruthy();
 });
+it('atualização automática da tela avisa o servidor que não é uso (inatividade continua valendo)',async()=>{
+ const timers=vi.spyOn(window,'setInterval');
+ setup();render(<App/>);await screen.findByRole('heading',{name:'Visão geral'});
+ const poll=timers.mock.calls.find(([,delay])=>delay===15000)?.[0] as (()=>void)|undefined;
+ timers.mockRestore();
+ expect(poll).toBeTruthy();
+ vi.mocked(fetch).mockClear();
+ poll!();
+ await waitFor(()=>expect(vi.mocked(fetch)).toHaveBeenCalledWith('/api/state',expect.objectContaining({headers:expect.objectContaining({'X-SDR-Background':'1'})})));
+ await userEvent.click(screen.getByRole('button',{name:'Atualizar dados'}));
+ const manual=vi.mocked(fetch).mock.calls.at(-1)?.[1] as RequestInit;
+ expect(manual.headers).not.toHaveProperty('X-SDR-Background');
+});
