@@ -57,5 +57,5 @@ it('mantém os eventos na tela enquanto atualiza, sem piscar vazia',async()=>{
  fetch.mockImplementationOnce(()=>new Promise(()=>{}));
  fireEvent.click(screen.getByTitle('Atualizar agenda'));
  expect(await screen.findByText('Carregando agenda…')).toBeTruthy();
- expect(screen.getByRole('button',{name:'Empresa Ana 09:00 – 09:30'})).toBeTruthy();
+ expect(screen.getByRole('button',{name:'Empresa Ana 09:00 – 09:30'}).getAttribute('aria-label')).toBe('Empresa Ana 09:00 – 09:30');
 });
