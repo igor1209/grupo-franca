@@ -81,6 +81,13 @@ class AgentAPITests(unittest.TestCase):
             r = self.ag('post', '/leads', luiza, json={'leads': [{**good, 'company': 'Y', 'contact': '(81) 3333-5555'}]})
         self.assertEqual(r.json()['created'], 0)
 
+    def test_csv_standard_requires_phone_email_and_no_site(self):
+        import ferramentas
+        ok = {'contato': '(81) 3333-4444', 'email': 'a@x.com.br', 'site': 'sem site'}
+        self.assertEqual(ferramentas.lead_padrao(ok), [])
+        for bad in ({'contato': ''}, {'contato': 'a@x.com.br'}, {'email': ''}, {'site': 'https://x.com.br'}, {'site': ''}):
+            self.assertEqual(len(ferramentas.lead_padrao({**ok, **bad})), 1, bad)
+
     def propose(self, valor, evidencias=None, token=None, lid=None):
         body = {'lead_id': lid or self.lid, 'tipo': 'temperatura', 'valor': valor,
                 'justificativa': 'Fatos informados sustentam a temperatura.',

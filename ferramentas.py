@@ -454,6 +454,20 @@ def agente_token(args):
     print(f"Agente: {args.nome}\nEscopos: {', '.join(scopes)}\nToken (guarde agora, não será mostrado de novo):\n{token}")
 
 
+def lead_padrao(line):
+    """Padrão do dono para subir ao CRM: com telefone, com e-mail e sem site. Devolve o que falta."""
+    values = {str(k).strip().lower(): str(v or "").strip() for k, v in line.items() if k}
+    phone = values.get("contato") or values.get("telefone") or values.get("contact") or ""
+    missing = []
+    if not phone or "@" in phone:
+        missing.append("sem telefone")
+    if "@" not in values.get("email", values.get("e-mail", "")):
+        missing.append("sem e-mail")
+    if values.get("site", "").lower() != "sem site":
+        missing.append("site não confirmado como 'sem site'")
+    return missing
+
+
 def importar_leads(args):
     """Envia um CSV ao painel com o token de um agente (cria só contatos novos)."""
     import csv
@@ -471,7 +485,14 @@ def importar_leads(args):
         fh.seek(0)
         reader = csv.DictReader(fh, dialect=dialect)
         mapping = {key: next((h for h in reader.fieldnames or [] if norm(h) in names), "") for key, names in ALIASES.items()}
-        rows = [{key: line.get(h) or "" for key, h in mapping.items() if h} for line in reader]
+        rows, numbers = [], []
+        for number, line in enumerate(reader, 2):
+            missing = lead_padrao(line)
+            if missing:
+                print(f"  linha {number} fora do padrão: {', '.join(missing)}")
+                continue
+            numbers.append(number)
+            rows.append({key: line.get(h) or "" for key, h in mapping.items() if h})
     for start in range(0, len(rows), 50):
         request = urllib.request.Request(  # noqa: S310 - esquema conferido acima
             url + "/api/agent/v1/leads", data=json.dumps({"leads": rows[start:start + 50]}).encode(),
@@ -483,7 +504,7 @@ def importar_leads(args):
             raise SystemExit(f"Recusado ({exc.code}): {exc.read().decode(errors='replace')[:300]}") from None
         print(f"Criados: {result['created']}")
         for item in result["skipped"]:
-            print(f"  linha {start + item['item'] + 1}: {item['motivo']}")
+            print(f"  linha {numbers[start + item['item'] - 1]}: {item['motivo']}")
 
 
 def ligar_teste(args):
