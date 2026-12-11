@@ -289,3 +289,21 @@ it("avisa quantos contatos ficam na carteira de quem vai ser desativado", async 
   fireEvent.click(screen.getByRole("button", { name: "Acesso e meta" }));
   expect(screen.getByText(/2 contatos na carteira/)).toBeTruthy();
 });
+it("Equipe não recarrega o relatório a cada atualização automática da tela, só depois de uma ação", async () => {
+  const state = fixture();
+  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ rows: [], audit: [] }) })));
+  const act = vi.fn(async () => ({ ok: true }));
+  const { rerender } = render(<Management state={state} act={act} busy={false} />);
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+  rerender(<Management state={{ ...state }} act={act} busy={false} />);
+  rerender(<Management state={{ ...state }} act={act} busy={false} />);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(fetch).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: "Usuários" }));
+  fireEvent.click(screen.getByRole("button", { name: "Novo funcionário" }));
+  fireEvent.change(screen.getByLabelText("Nome", { exact: true }), { target: { value: "Bia" } });
+  fireEvent.change(screen.getByLabelText("Usuário", { exact: true }), { target: { value: "bia" } });
+  fireEvent.change(screen.getByLabelText("Senha temporária"), { target: { value: "Temporary.Password" } });
+  fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+});

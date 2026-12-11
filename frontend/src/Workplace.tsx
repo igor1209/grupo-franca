@@ -385,7 +385,7 @@ const auditLabels: Record<string, string> = {
   gf_automation: "Ligou / desligou automação",
   gf_secret_reset: "Apagou as notas confidenciais",
 };
-export function Management({ state, act, busy }: Props) {
+export function Management({ state, act: run, busy }: Props) {
   const [tab, setTab] = useState("performance"),
     [report, setReport] = useState<Report | null>(null),
     [failure, setFailure] = useState(""),
@@ -399,6 +399,12 @@ export function Management({ state, act, busy }: Props) {
     [batchOwner,setBatchOwner]=useState(""),
     [loading,setLoading]=useState(false),
     [who,setWho]=useState("");
+  // O relatório recarrega só com período ou ação daqui (revision), não a cada atualização de 15 s da tela.
+  const act: Action = async (data) => {
+    const result = await run(data);
+    if (result) setRevision((v) => v + 1);
+    return result;
+  };
   const today = state.now.slice(0, 10),
     [start, setStart] = useState(today.slice(0, 8) + "01"),
     [end, setEnd] = useState(today);
@@ -417,7 +423,7 @@ export function Management({ state, act, busy }: Props) {
     return () => {
       active = false;
     };
-  }, [start, end, state, revision]);
+  }, [start, end, revision]);
   const auditRows = (report?.audit || []).filter((a) => !who || a.actor === who);
   const distributionRows=state.leads.filter(l=>(l.name+' '+l.company).toLowerCase().includes(query.toLowerCase()));
   const selectedVisible=selectedIds.filter(id=>state.leads.some(l=>l.id===id));
@@ -446,7 +452,6 @@ export function Management({ state, act, busy }: Props) {
     if (result) {
       setAdding(false);
       setEditing(null);
-      setRevision((v) => v + 1);
     }
   }
   return (
