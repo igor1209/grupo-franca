@@ -418,6 +418,7 @@ def action(data: dict, request: Request):
         if kind=='config': data={**data,'provider':'França IA'}
         if kind=='gf_profile' and user['role']!='manager':
             data={**data,'owner':user['name']}
+        store.viewer=user
         result=service.execute(store,data)
         if kind in ('create','gf_profile') and result.get('id'):
             lid=int(result['id'])

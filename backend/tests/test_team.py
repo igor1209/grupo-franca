@@ -173,6 +173,15 @@ class TeamAPITests(unittest.TestCase):
         self.assertEqual(r.status_code,403)
         self.assertNotIn('Tentativa',[l['name'] for l in self.state(self.manager)['leads']])
 
+    def test_duplicate_error_does_not_reveal_ids_from_another_portfolio(self):
+        other=self.post(self.ana,{'action':'gf_profile','name':'Copia','email':'bia@example.test','company':'X','origin':'Outbound','target':'B2B'})
+        self.assertEqual(other.status_code,400)
+        self.assertNotIn(str(self.lb),other.json()['error'])
+        own=self.post(self.ana,{'action':'gf_profile','name':'Copia','email':'ana@example.test','company':'X','origin':'Outbound','target':'B2B'})
+        self.assertIn(str(self.la),own.json()['error'])
+        manager=self.post(self.manager,{'action':'gf_profile','name':'Copia','email':'bia@example.test','company':'X','origin':'Outbound','target':'B2B'})
+        self.assertIn(str(self.lb),manager.json()['error'])
+
     def test_bulk_distribution_validates_whole_batch_and_replay_is_noop(self):
         self.assertEqual(self.post(self.manager,{'action':'team_assign_many','ids':[self.la,999999],'user_id':self.b}).status_code,400)
         self.assertEqual([l['id'] for l in self.state(self.ana)['leads']],[self.la])

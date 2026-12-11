@@ -765,6 +765,9 @@ class GrowthService(CommercialService):
                 raise ValueError('Contato não encontrado.')
             duplicate = store.duplicate(row, lid)
             if duplicate:
+                viewer = getattr(store, 'viewer', None)  # quem pediu (painel); o ID de outra carteira não é revelado
+                if viewer and viewer['role'] != 'manager' and duplicate not in store.visible_ids(viewer):
+                    raise ValueError('Contato duplicado na base.')
                 raise ValueError(f'Contato duplicado. Já existe no cadastro {duplicate}.')
             if not lid:
                 with store.db:
