@@ -34,6 +34,23 @@ class RetentionTests(unittest.TestCase):
         audit = self.store.db.execute("SELECT detail FROM team_audit WHERE action='gf_lead_delete'").fetchone()[0]
         self.assertIn('retencao', audit)
 
+    def test_won_clients_and_recent_events_calls_or_whatsapp_are_kept(self):
+        from backend import whatsapp
+        whatsapp.schema(self.store)
+        ids = {}
+        for name in ('ganho', 'evento', 'ligacao', 'whatsapp'):
+            ids[name] = self.store.create(name, name, name + '@example.test')
+        recent = '2030-01-01T09:00:00'
+        with self.store.db as db:
+            for lid in ids.values():
+                db.execute("UPDATE leads SET created='2023-01-01T09:00:00', updated='2023-01-01T09:00:00' WHERE id=?", (lid,))
+                db.execute("UPDATE messages SET created='2023-01-01T09:00:00' WHERE lead_id=?", (lid,))
+            db.execute("INSERT INTO gf_profiles(lead_id,outcome) VALUES (?,'won')", (ids['ganho'],))
+            db.execute("INSERT INTO gf_events(lead_id,kind,mode,acquisition,created) VALUES (?,'sent','real','',?)", (ids['evento'], recent))
+            db.execute("INSERT INTO gf_voice_sessions(cid,user_id,lead_id,seconds,created) VALUES ('c1',1,?,60,?)", (ids['ligacao'], recent))
+            db.execute("INSERT INTO wa_receipts(connection_id,message_id,lead_id,created) VALUES ('w','m',?,?)", (ids['whatsapp'], recent))
+        self.assertEqual(self.store.stale_leads(24), [self.old])
+
     def test_rejects_short_terms(self):
         with self.assertRaises(ValueError):
             self.store.stale_leads(5)

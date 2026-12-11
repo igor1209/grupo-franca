@@ -443,15 +443,19 @@ class TeamStore(GrowthStore):
                 'not_included': 'Eventos no Google Agenda e conversas no WhatsApp do aparelho ficam nessas contas.'}
 
     def stale_leads(self, months):
-        """Contatos sem nenhuma atividade (cadastro, mensagem, ação da equipe, reunião) há mais de `months` meses."""
+        """Contatos sem nenhuma atividade (cadastro, mensagem, ação da equipe, reunião, evento, ligação,
+        WhatsApp) há mais de `months` meses. Cliente ganho nunca entra: é cliente ativo, não contato parado."""
         if int(months) < 6:
             raise ValueError('Prazo de retenção mínimo: 6 meses.')
         cutoff = (now() - timedelta(days=round(int(months) * 30.44))).isoformat(timespec='seconds')
-        return [r[0] for r in self.db.execute('''SELECT id FROM leads l WHERE updated < :c
-            AND NOT EXISTS (SELECT 1 FROM messages WHERE lead_id=l.id AND created >= :c)
-            AND NOT EXISTS (SELECT 1 FROM team_audit WHERE lead_id=l.id AND created >= :c)
-            AND NOT EXISTS (SELECT 1 FROM meetings WHERE lead_id=l.id AND (active=1 OR start >= :c))
-            ORDER BY id''', {'c': cutoff})]
+        tables = {r[0] for r in self.db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        clauses = [f'NOT EXISTS (SELECT 1 FROM {t} WHERE lead_id=l.id AND created >= :c)'  # noqa: S608 - nomes fixos desta lista
+                   for t in ('messages', 'team_audit', 'gf_events', 'gf_voice_sessions', 'wa_receipts') if t in tables]
+        clauses += ['NOT EXISTS (SELECT 1 FROM meetings WHERE lead_id=l.id AND (active=1 OR start >= :c))',
+                    "NOT EXISTS (SELECT 1 FROM gf_profiles WHERE lead_id=l.id AND outcome='won')",
+                    "NOT EXISTS (SELECT 1 FROM team_stages WHERE lead_id=l.id AND stage='won')"]
+        sql = 'SELECT id FROM leads l WHERE updated < :c AND ' + ' AND '.join(clauses) + ' ORDER BY id'  # noqa: S608
+        return [r[0] for r in self.db.execute(sql, {'c': cutoff})]
 
     def purge_stale(self, months, apply=False):
         """Sem `apply`, só lista. Com `apply`, apaga cada um como no pedido de exclusão (registrado em nome do gerente)."""
