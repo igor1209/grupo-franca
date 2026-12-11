@@ -3,6 +3,8 @@
 Não usa sessão, cookie nem X-SDR-Token, e não dá acesso a /api/action nem às demais rotas.
 Toda leitura e tentativa (inclusive negada) vai para gf_agent_audit.
 """
+import json
+
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
@@ -48,6 +50,25 @@ def install(app, path_getter):
             agents.require(agent, 'leads:read')
             return agents.lead_view(db, lid, with_facts='facts:read' in agent['scopes'])
         return run(request, go, lid=lid)
+
+    @router.post('/leads')
+    async def create(request: Request):
+        raw = b''
+        async for chunk in request.stream():
+            raw += chunk
+            if len(raw) > 200_000:  # o middleware não limita o corpo das rotas de agente
+                return JSONResponse({'error': 'Envio grande demais.'}, 413)
+        try:
+            body = json.loads(raw)
+        except ValueError:
+            return JSONResponse({'error': 'Envie JSON válido.'}, 422)
+        store = WorkspaceStore(path_getter())
+        try:
+            def go(db, agent, req):
+                return (agents.create_leads(store, agent, body), 201)
+            return run(request, go, action='envio_leads')
+        finally:
+            store.db.close()
 
     @router.post('/proposals')
     async def propose(request: Request):

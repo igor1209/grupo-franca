@@ -1,7 +1,8 @@
 """Agentes do Grupo França: chaves de serviço, propostas pendentes e auditoria própria.
 
 Regras:
-- Agente nunca altera lead, estágio, contato ou pipeline. Só lê e cria propostas pendentes.
+- Agente nunca altera lead, estágio, contato ou pipeline existente. Só lê e cria propostas pendentes.
+  Exceção: token com leads:create insere contatos NOVOS (com telefone ou e-mail e fonte), nada mais.
 - Só o gerente aprova ou rejeita, por /api/action (sessão + MFA). O token de agente não abre essa rota.
 - Temperatura oficial só muda por aprovação. Enquanto não houver, vale a base calculada na leitura.
 """
@@ -14,6 +15,10 @@ from .core import stamp
 from .temperature import FACTS_SQL, temperature
 
 SCOPES = ('leads:read', 'facts:read', 'proposals:create:temperatura')
+# Escopo de escrita: nunca entra por padrão, só quando pedido em --escopos.
+CREATE_SCOPE = 'leads:create'
+MAX_LOTE = 50
+MAX_DIA = 100
 ORDER = {'frio': 0, 'morno': 1, 'quente': 2}
 MAX_JUSTIFICATIVA = 2000
 MAX_EVIDENCIAS = 20
@@ -61,7 +66,7 @@ def _hash(token):
 
 def create_key(db, agent, scopes=SCOPES):
     """Gera (ou substitui) o token do agente. Devolve o token uma única vez; no banco fica só o hash."""
-    unknown = set(scopes) - set(SCOPES)
+    unknown = set(scopes) - set(SCOPES) - {CREATE_SCOPE}
     if unknown:
         raise ValueError('Escopo desconhecido: ' + ', '.join(sorted(unknown)))
     token = secrets.token_urlsafe(32)
@@ -98,6 +103,51 @@ def audit(db, agent, action, lead_id, detail, result):
     with db:
         db.execute('INSERT INTO gf_agent_audit(agent,action,lead_id,detail,result,created) VALUES (?,?,?,?,?,?)',
                    (agent, action, lead_id, json.dumps(detail, ensure_ascii=False), result, stamp()))
+
+
+# --- criação de contatos ------------------------------------------------------------------------
+
+def create_leads(store, agent, body):
+    """Insere só contatos novos, atribuídos ao gerente. Não altera nem apaga nada."""
+    require(agent, CREATE_SCOPE)
+    rows = body.get('leads') if isinstance(body, dict) else None
+    if not isinstance(rows, list) or not rows or len(rows) > MAX_LOTE or not all(isinstance(r, dict) for r in rows):
+        raise AgentError(422, 'Envie de 1 a %d contatos em "leads".' % MAX_LOTE)
+    db = store.db
+    created, skipped = [], []
+    db.execute('BEGIN IMMEDIATE')
+    try:
+        manager = db.execute("SELECT id,name FROM team_users WHERE role='manager' AND active=1 ORDER BY id LIMIT 1").fetchone()
+        if not manager:
+            raise AgentError(409, 'Não há gerente ativo para receber os contatos.')
+        today = db.execute("SELECT detail FROM gf_agent_audit WHERE agent=? AND action='criar_leads' AND result='ok' AND created>=?",
+                           (agent['agent'], stamp()[:10])).fetchall()
+        left = MAX_DIA - sum(len(json.loads(r[0])['ids']) for r in today)
+        for number, raw in enumerate(rows, 1):
+            try:
+                row = store.validate_profile({**raw, 'owner': manager['name']})
+                if not (row['contact'] or row['email']):
+                    raise ValueError('Sem telefone nem e-mail.')
+                if not row['source']:
+                    raise ValueError('Sem fonte do dado.')
+            except ValueError as exc:
+                skipped.append({'item': number, 'motivo': str(exc)})
+                continue
+            if store.duplicate(row):
+                skipped.append({'item': number, 'motivo': 'Contato já cadastrado.'})
+            elif len(created) >= left:
+                skipped.append({'item': number, 'motivo': 'Limite diário de %d contatos.' % MAX_DIA})
+            else:
+                lid = store.insert_profile(row)
+                db.execute('INSERT INTO team_assignments VALUES (?,?)', (lid, manager['id']))
+                created.append(lid)
+        db.execute('INSERT INTO gf_agent_audit(agent,action,lead_id,detail,result,created) VALUES (?,?,NULL,?,?,?)',
+                   (agent['agent'], 'criar_leads', json.dumps({'ids': created}), 'ok', stamp()))
+        db.commit()
+    except BaseException:
+        db.rollback()
+        raise
+    return {'created': len(created), 'ids': created, 'skipped': skipped}
 
 
 # --- leitura -----------------------------------------------------------------------------------

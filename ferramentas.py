@@ -454,6 +454,38 @@ def agente_token(args):
     print(f"Agente: {args.nome}\nEscopos: {', '.join(scopes)}\nToken (guarde agora, não será mostrado de novo):\n{token}")
 
 
+def importar_leads(args):
+    """Envia um CSV ao painel com o token de um agente (cria só contatos novos)."""
+    import csv
+    import urllib.error
+    import urllib.request
+
+    from backend.commercial import ALIASES, norm
+
+    url = os.getenv("GF_CRM_URL", "http://127.0.0.1:8780").rstrip("/")
+    if not url.startswith(("https://", "http://127.0.0.1:", "http://localhost:")):
+        raise SystemExit("GF_CRM_URL precisa ser https ou local: o token não sai sem cifra.")
+    token = args.token_arquivo.read_text(encoding="utf-8").strip()
+    with args.csv.open(encoding="utf-8-sig", newline="") as fh:
+        dialect = csv.Sniffer().sniff(fh.read(12000), delimiters=";,\t")
+        fh.seek(0)
+        reader = csv.DictReader(fh, dialect=dialect)
+        mapping = {key: next((h for h in reader.fieldnames or [] if norm(h) in names), "") for key, names in ALIASES.items()}
+        rows = [{key: line.get(h) or "" for key, h in mapping.items() if h} for line in reader]
+    for start in range(0, len(rows), 50):
+        request = urllib.request.Request(  # noqa: S310 - esquema conferido acima
+            url + "/api/agent/v1/leads", data=json.dumps({"leads": rows[start:start + 50]}).encode(),
+            headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:  # noqa: S310
+                result = json.load(response)
+        except urllib.error.HTTPError as exc:
+            raise SystemExit(f"Recusado ({exc.code}): {exc.read().decode(errors='replace')[:300]}") from None
+        print(f"Criados: {result['created']}")
+        for item in result["skipped"]:
+            print(f"  linha {start + item['item'] + 1}: {item['motivo']}")
+
+
 def ligar_teste(args):
     """Uma ligação de TESTE pelo tronco SIP: a OpenAI disca para o seu número e a IA fala com você."""
     import asyncio
@@ -529,6 +561,10 @@ def main():
     sub.add_argument("--banco", type=Path,
                      default=Path(os.getenv("GF_SDR_DATA_DIR") or Path.home() / "GrupoFrancaSDR") / "sdr.sqlite3")
     sub.set_defaults(run=agente_token)
+    sub = commands.add_parser("importar-leads", help="cria contatos novos de um CSV com o token de um agente")
+    sub.add_argument("csv", type=Path)
+    sub.add_argument("--token-arquivo", type=Path, default=Path.home() / ".config/grupofranca/luiza.token")
+    sub.set_defaults(run=importar_leads)
     sub = commands.add_parser("ligar-teste", help="liga para o SEU número (da lista de teste) pelo tronco SIP")
     sub.add_argument("numero", help="E.164, ex.: +5581999990000; precisa estar em GF_VOICE_TEST_PHONES")
     sub.add_argument("--segundos", type=int, default=120, help="desliga sozinho depois deste tempo (teto de custo)")

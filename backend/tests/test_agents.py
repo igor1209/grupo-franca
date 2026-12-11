@@ -62,6 +62,25 @@ class AgentAPITests(unittest.TestCase):
     def db(self):
         return sqlite3.connect(self.path)
 
+    def test_create_leads_only_new_with_contact_and_source(self):
+        luiza = self.token('luiza', (agents.CREATE_SCOPE,))
+        good = {'company': 'Padaria X', 'contact': '(81) 3333-4444', 'source': 'site oficial'}
+        body = {'leads': [good, good, {'company': 'Sem Contato', 'source': 's'}, {'company': 'Sem Fonte', 'email': 'a@x.com.br'}]}
+        for token in (self.comercial, self.classificador):
+            self.assertEqual(self.ag('post', '/leads', token, json=body).status_code, 403)
+        self.assertEqual(self.ag('post', '/leads', json=body).status_code, 401)
+        r = self.ag('post', '/leads', luiza, json=body)
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertEqual((r.json()['created'], [i['item'] for i in r.json()['skipped']]), (1, [2, 3, 4]))
+        with self.db() as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM leads').fetchone()[0], 2)
+            self.assertEqual(db.execute('SELECT count(*) FROM team_assignments WHERE lead_id=?', (r.json()['ids'][0],)).fetchone()[0], 1)
+        self.assertEqual(self.ag('get', '/leads', luiza).status_code, 403)
+        self.assertEqual(self.ag('post', '/leads', luiza, json={'leads': [good] * 51}).status_code, 422)
+        with patch.object(agents, 'MAX_DIA', 1):
+            r = self.ag('post', '/leads', luiza, json={'leads': [{**good, 'company': 'Y', 'contact': '(81) 3333-5555'}]})
+        self.assertEqual(r.json()['created'], 0)
+
     def propose(self, valor, evidencias=None, token=None, lid=None):
         body = {'lead_id': lid or self.lid, 'tipo': 'temperatura', 'valor': valor,
                 'justificativa': 'Fatos informados sustentam a temperatura.',
