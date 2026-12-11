@@ -377,6 +377,7 @@ const auditLabels: Record<string, string> = {
   team_user_create: "Cadastrou funcionário",
   team_user_update: "Alterou acesso",
   team_user_password: "Redefiniu senha",
+  team_user_mfa_reset: "Zerou autenticador",
   config: "Ajustou agente",
   gf_import_commit: "Importou contatos",
   pause: "Pausou / retomou IA",
@@ -978,6 +979,22 @@ export function Management({ state, act: run, busy }: Props) {
               </Button>
             </div>
           </form>
+          <section>
+            <h3>Autenticador perdido</h3>
+            <p>
+              Sem o celular e sem os códigos de recuperação? Zere o autenticador:
+              no próximo acesso a pessoa cadastra um novo. Fica registrado nas atividades.
+            </p>
+            <Button
+              variant="danger-text"
+              disabled={busy}
+              onClick={async () => {
+                if (await act({ action: "team_user_mfa_reset", user_id: reset.id })) setReset(null);
+              }}
+            >
+              Zerar autenticador
+            </Button>
+          </section>
         </Modal>
       )}
     </>

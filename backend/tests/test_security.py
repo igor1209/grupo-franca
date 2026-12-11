@@ -311,6 +311,34 @@ class HTTPSecurityTests(unittest.TestCase):
                 self.assertEqual(self.client.post('/api/auth/mfa-confirm',json={'code':'000000'},headers=headers).status_code,400)
             self.assertIn('"action":"mfa-confirm","outcome":"denied"',logs.output[-1])
 
+    def test_manager_resets_a_seller_authenticator_with_audit(self):
+        """Vendedor sem celular e sem códigos: o gerente zera o autenticador e ele cadastra outro."""
+        mfa_key=base64.urlsafe_b64encode(bytes(range(32))).decode()
+        headers={'X-SDR-Token':self.token}
+        password='Safe.Seller.Password.2030'
+        with patch.dict(os.environ,{'GF_SECURITY_MFA_KEY':mfa_key}):
+            manager=self.client.post('/api/auth/setup',json={'password':'Safe.Manager.Password.2030'},headers=headers)
+            self.assertTrue(manager.json()['mfa_setup'])
+            secret=self.client.post('/api/auth/mfa-start',json={},headers=headers).json()['secret']
+            self.assertEqual(self.client.post('/api/auth/mfa-confirm',json={'code':pyotp.TOTP(secret).now()},headers=headers).status_code,200)
+            store=TeamStore(self.base/'sdr.sqlite3')
+            with store.db:
+                uid=store.db.execute("INSERT INTO team_users(name,username,password,role,permissions,created) VALUES ('Ana','ana',?,'seller','[]',0)",
+                                     (password_hash(password),)).lastrowid
+                store.db.execute('INSERT INTO team_mfa(user_id,secret) VALUES (?,?)',(uid,b'x'*40))
+                store.db.execute("INSERT INTO team_mfa_recovery(user_id,code_hash) VALUES (?,'h')",(uid,))
+            store.db.close()
+            reset=self.client.post('/api/action',json={'action':'team_user_mfa_reset','user_id':uid},headers=headers)
+            self.assertEqual(reset.status_code,200,reset.text)
+            with sqlite3.connect(self.base/'sdr.sqlite3') as db:
+                self.assertEqual(db.execute('SELECT count(*) FROM team_mfa WHERE user_id=?',(uid,)).fetchone()[0],0)
+                self.assertEqual(db.execute('SELECT count(*) FROM team_mfa_recovery WHERE user_id=?',(uid,)).fetchone()[0],0)
+                self.assertEqual(db.execute("SELECT detail FROM team_audit WHERE action='team_user_mfa_reset'").fetchone()[0],'{"user_id": %d}'%uid)
+            seller=TestClient(main.app,base_url='http://127.0.0.1:8780')
+            login=seller.post('/api/auth/login',json={'username':'ana','password':password},headers=headers)
+            self.assertEqual(login.json(),{'mfa_required':True,'mfa_setup':True})
+            seller.close()
+
     def test_manager_state_carries_security_alerts_and_seller_state_does_not(self):
         headers={'X-SDR-Token':self.token}
         self.client.post('/api/auth/setup',json={'password':'Safe.Manager.Password.2030'},headers=headers)

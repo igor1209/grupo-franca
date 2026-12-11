@@ -289,6 +289,18 @@ it("avisa quantos contatos ficam na carteira de quem vai ser desativado", async 
   fireEvent.click(screen.getByRole("button", { name: "Acesso e meta" }));
   expect(screen.getByText(/2 contatos na carteira/)).toBeTruthy();
 });
+it("gerente zera o autenticador de um vendedor pela tela Equipe", async () => {
+  const state = fixture();
+  const bia = { ...state.user!, id: 2, name: "Bia", username: "bia", role: "seller" as const };
+  state.team!.users.push(bia);
+  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ rows: [], audit: [] }) })));
+  const act = vi.fn(async () => ({ ok: true }));
+  render(<Management state={state} act={act} busy={false} />);
+  fireEvent.click(screen.getByRole("button", { name: "Usuários" }));
+  fireEvent.click(screen.getByRole("button", { name: "Nova senha" }));
+  fireEvent.click(screen.getByRole("button", { name: "Zerar autenticador" }));
+  await waitFor(() => expect(act).toHaveBeenCalledWith({ action: "team_user_mfa_reset", user_id: 2 }));
+});
 it("Equipe não recarrega o relatório a cada atualização automática da tela, só depois de uma ação", async () => {
   const state = fixture();
   vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ rows: [], audit: [] }) })));

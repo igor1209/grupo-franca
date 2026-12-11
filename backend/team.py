@@ -542,6 +542,13 @@ class TeamStore(GrowthStore):
             with self.db:
                 self.db.execute('UPDATE team_users SET password=?,must_change=1 WHERE id=?',(encoded,uid))
                 self.db.execute('DELETE FROM team_sessions WHERE user_id=?',(uid,))
+        elif action=='team_user_mfa_reset':
+            # Celular e códigos de recuperação perdidos: no próximo acesso a pessoa cadastra um autenticador novo.
+            with self.db:
+                self.db.execute('DELETE FROM team_mfa_recovery WHERE user_id=?',(uid,))
+                self.db.execute('DELETE FROM team_mfa WHERE user_id=?',(uid,))
+                self.db.execute('DELETE FROM team_mfa_challenges WHERE user_id=?',(uid,))
+                self.db.execute('DELETE FROM team_sessions WHERE user_id=?',(uid,))
         else: raise ValueError('Ação de usuário inválida.')
         self.audit(actor,action,detail={'user_id':uid})
         return {'ok':True}
