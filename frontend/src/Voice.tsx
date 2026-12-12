@@ -137,7 +137,7 @@ export function VoicePanel({state,mode='calls'}:{state:State;mode?:'calls'|'retu
   const title=mode==='calls'?'Ligações individuais':mode==='returns'?'Retornos de voz':'Campanhas de discagem';
   const tasks=data?.tasks.filter(t=>mode!=='returns'||t.priority>0)||[];
   const name=(id:number)=>state.leads.find(l=>l.id===id)?.name||'Contato #'+id;
-  return <section className="voice-section"><Header title={title} description="Fila, resultados e revisão comercial. Horários de Brasília.">{mode==='calls'&&authorized&&<Button disabled={busy||!data?.readiness.version_id} onClick={()=>setManualKey(crypto.randomUUID().replaceAll('-',''))}>Registrar tentativa manual</Button>}<Button onClick={()=>void refresh()} disabled={busy||!authorized}><RefreshCw size={15}/>Atualizar</Button></Header>
+  return <section className="voice-section"><Header level={mode==='calls'?1:2} title={title} description="Fila, resultados e revisão comercial. Horários de Brasília.">{mode==='calls'&&authorized&&<Button disabled={busy||!data?.readiness.version_id} onClick={()=>setManualKey(crypto.randomUUID().replaceAll('-',''))}>Registrar tentativa manual</Button>}<Button onClick={()=>void refresh()} disabled={busy||!authorized}><RefreshCw size={15}/>Atualizar</Button></Header>
     {!authorized?<p>O gerente precisa liberar a permissão de ligações para esta conta.</p>:<>
       {mode==='calls'&&<LuizaLive keyStatus={data?(data.configuration_status?.GF_VOICE_OPENAI_API_KEY??'ausente'):'verificando'} leads={state.leads}/>}
       {mode==='calls'&&state.luiza&&<LuizaConversations rows={state.luiza_recent??[]}/>}

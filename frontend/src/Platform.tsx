@@ -1549,6 +1549,7 @@ export function FrancaAI({ state, act, busy, notify }: Props) {
     <>
       {confirmDialog}
       <Header
+        level={2}
         title="França IA"
         description="Inteligência comercial local, treinada com exemplos aprovados e respostas controladas pelo Grupo França."
       >

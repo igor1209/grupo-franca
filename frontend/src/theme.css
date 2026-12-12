@@ -114,6 +114,7 @@ html[data-theme="dark"] body {
 .app-shell .breadcrumbs { font-size: var(--gf-fs); font-weight: 500; color: var(--gf-text-2); }
 .app-shell main { background: var(--gf-bg); }
 .app-shell .page-heading h1 { font-size: var(--gf-fs-xl); font-weight: 600; letter-spacing: 0; line-height: 1.3; }
+.app-shell .page-heading h2 { font-size: var(--gf-fs-lg); font-weight: 600; letter-spacing: 0; line-height: 1.3; margin: 0; }
 .app-shell .page-heading p { font-size: var(--gf-fs); color: var(--gf-text-3); }
 
 /* ── Tags: 20 px, raio 4, fundo escuro + texto claro da mesma matiz ── */
