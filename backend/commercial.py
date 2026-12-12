@@ -190,6 +190,10 @@ class GrowthStore(WorkspaceStore):
         CREATE INDEX IF NOT EXISTS gf_mail_lead ON gf_mail(lead_id,direction,created);
         CREATE INDEX IF NOT EXISTS gf_attempts_date ON gf_attempts(created);
         ''')
+        # Só grava na primeira abertura: cada requisição abre o banco, e gravar aqui pegaria a trava de escrita.
+        if self.db.execute("SELECT 1 FROM gf_system WHERE key='installation'").fetchone() and \
+                self.db.execute('SELECT id FROM gf_knowledge LIMIT 1').fetchone():
+            return
         with self.db:
             self.db.execute('INSERT OR IGNORE INTO gf_system VALUES (?,?)', ('installation', uuid.uuid4().hex))
             if not self.db.execute('SELECT id FROM gf_knowledge LIMIT 1').fetchone():

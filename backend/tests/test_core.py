@@ -307,3 +307,19 @@ class IndexTests(unittest.TestCase):
             finally:
                 store.db.close()
 
+
+
+class OpenWithoutWritesTests(unittest.TestCase):
+    def test_reopening_an_existing_database_writes_nothing(self):
+        import backend.core as core
+        from backend.team import TeamStore
+        with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)/'x.sqlite3'
+            TeamStore(path).db.close()
+            seen=[]
+            real=core.connect
+            def tracing(*args,**kwargs):
+                db=real(*args,**kwargs); db.set_trace_callback(seen.append); return db
+            with patch.object(core,'connect',tracing):
+                TeamStore(path).db.close()
+        self.assertEqual([q for q in seen if q.lstrip().upper().startswith(('INSERT','UPDATE','DELETE','BEGIN'))],[])
