@@ -73,7 +73,7 @@ it('creates a contact and opens its record without an internal conversation',asy
  await screen.findByRole('heading',{name:'Ana'});
  expect(calls.filter(c=>c.action==='gf_profile')).toEqual([expect.objectContaining({name:'Ana',company:'Empresa Teste',contact:'11987654321'})]);
  expect(screen.getByRole('button',{name:'Editar cadastro'})).toBeTruthy();
- expect(screen.getByRole('link',{name:'Abrir WhatsApp'}).getAttribute('href')).toBe('https://wa.me/5511987654321');
+ expect(screen.getByRole('link',{name:'Abrir WhatsApp (abre em nova aba)'}).getAttribute('href')).toBe('https://wa.me/5511987654321');
  expect(screen.queryByRole('heading',{name:'Novo contato'})).toBeNull();
  expect(screen.queryByRole('textbox',{name:'Mensagem'})).toBeNull();
  expect(screen.queryByRole('button',{name:'Enviar mensagem'})).toBeNull();
