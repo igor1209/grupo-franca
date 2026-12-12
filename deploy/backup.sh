@@ -6,6 +6,10 @@
 # O arquivo restaurado sai SEM cifra: para voltar a usá-lo, mova private/db.key para o lado e rode `ferramentas.py cifrar-banco`.
 set -euo pipefail
 umask 077
+# Sem estas ferramentas o teste de restauração falharia e apagaria o backup do dia como "corrompido".
+for ferramenta in gpg sqlite3 tar; do
+  command -v "$ferramenta" >/dev/null || { echo "ferramenta ausente: $ferramenta (instale antes do backup)" >&2; exit 1; }
+done
 dados="${GF_SDR_DATA_DIR:?defina GF_SDR_DATA_DIR}"
 destino="${GF_BACKUP_DIR:-$dados/backups}"
 chave="${GF_BACKUP_KEY:-$(cd "$(dirname "$0")/.." && pwd)/private/backup.key}"
