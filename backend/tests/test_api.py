@@ -42,6 +42,21 @@ class MigrationAPITests(unittest.TestCase):
         self.assertEqual(busy.status_code,503)
         self.assertTrue(busy.headers['retry-after'])
 
+    def test_locked_database_is_503_and_bad_query_param_is_json_error(self):
+        with patch.object(main.WorkspaceStore,'lead',side_effect=main.sqlite3.OperationalError('database is locked')):
+            busy=self.post({'action':'notes','id':self.lid,'notes':'x','followup':''})
+        self.assertEqual(busy.status_code,503)
+        self.assertTrue(busy.headers['retry-after'])
+        bad=self.client.get('/api/contact',params={'id':'x'},headers=self.headers)
+        self.assertEqual(bad.status_code,422)
+        self.assertIn('error',bad.json())
+
+    def test_login_hash_saturation_is_503(self):
+        from backend import team
+        with patch.object(team,'HASH_WAIT',0), patch.object(team.HASHING,'acquire',return_value=False):
+            r=self.client.post('/api/auth/login',json={'username':'admin','password':'x'},headers=self.headers)
+        self.assertEqual(r.status_code,503)
+
     def test_old_data_and_backup_preserved(self):
         self.assertEqual(self.state()['leads'][0]['company'],'Empresa antiga')
         contact=self.client.get('/api/contact',params={'id':self.lid},headers=self.headers).json()
