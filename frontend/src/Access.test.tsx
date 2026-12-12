@@ -13,7 +13,7 @@ const session:Session={token:'local-csrf',setup_required:false,user:null};
 it('requires enrollment and displays recovery codes only after TOTP confirmation',async()=>{
   vi.mocked(api).mockImplementation(async path=>{
     if(path==='/api/auth/login')return {mfa_required:true,mfa_setup:true} as never;
-    if(path==='/api/auth/mfa-start')return {secret:'TESTBASE32SECRET'} as never;
+    if(path==='/api/auth/mfa-start')return {secret:'TESTBASE32SECRET',qr:'data:image/svg+xml;base64,PHN2Zy8+'} as never;
     if(path==='/api/auth/mfa-confirm')return {recovery_codes:['recovery-one']} as never;
     throw new Error('Unexpected request');
   });
@@ -24,6 +24,7 @@ it('requires enrollment and displays recovery codes only after TOTP confirmation
   fireEvent.submit(screen.getByRole('button',{name:'Entrar'}).closest('form')!);
   fireEvent.click(await screen.findByRole('button',{name:'Preparar aplicativo autenticador'}));
   expect(await screen.findByText(/TESTBASE32SECRET/)).toBeTruthy();
+  expect(screen.getByRole('img',{name:'QR code para o aplicativo autenticador'}).getAttribute('src')).toBe('data:image/svg+xml;base64,PHN2Zy8+');
   fireEvent.change(screen.getByLabelText('Código do autenticador'),{target:{value:'123456'}});
   fireEvent.submit(screen.getByRole('button',{name:'Confirmar código'}).closest('form')!);
   expect(await screen.findByText('recovery-one')).toBeTruthy();

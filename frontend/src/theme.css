@@ -389,3 +389,4 @@ main:focus { outline: none; }
 @media (max-width: 760px) { .sidebar:not(.mobile-open) { visibility: hidden; transition: transform .2s, visibility .2s; } }
 .session-notice { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 200; background: var(--gf-surface-2); border: 1px solid var(--gf-line-strong); border-left: 3px solid var(--tag-orange); color: var(--gf-text); padding: 10px 14px; border-radius: var(--gf-r-sm); margin: 0; }
 .side-panel h2:focus { outline: none; }
+.mfa-qr { display: block; margin: 8px auto; background: #fff; padding: 8px; border-radius: var(--gf-r-sm); }
