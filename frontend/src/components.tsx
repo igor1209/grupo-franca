@@ -3,7 +3,8 @@ import {IconArrowUpRight as ArrowUpRight,IconPlus as Plus,IconSearch as Search,I
 import type {Lead,State} from './types';
 import {initials} from './api';
 export function Button({children,onClick,variant='',disabled=false,type='button',title,...aria}:{children:ReactNode;onClick?:()=>void;variant?:string;disabled?:boolean;type?:'button'|'submit';title?:string}&Pick<ButtonHTMLAttributes<HTMLButtonElement>,'aria-expanded'|'aria-label'|'aria-pressed'|'aria-current'>){return <button title={title} type={type} className={'btn '+variant} onClick={onClick} disabled={disabled} {...aria}>{children}</button>}
-export function Header({title,description,children}:{title:string;description:string;children?:ReactNode}){return <div className="page-heading"><div><h1>{title}</h1><p>{description}</p></div><div className="heading-actions">{children}</div></div>}
+// level 2: seção secundária na mesma tela (um só h1 por tela).
+export function Header({title,description,children,level=1}:{title:string;description:string;children?:ReactNode;level?:1|2}){const H=level===1?'h1':'h2';return <div className="page-heading"><div><H>{title}</H><p>{description}</p></div><div className="heading-actions">{children}</div></div>}
 export function NewButton({onClick}:{onClick:()=>void}){return <Button variant="primary" onClick={onClick}><Plus size={17}/>Novo contato</Button>}
 /** Rosca de uma escala de cores com o total no centro e a legenda ao lado (como o gráfico do painel do Twenty). */
 export function Donut({label,parts}:{label:string;parts:{label:string;value:number;color:string}[]}){
