@@ -198,3 +198,40 @@ it('não desliga a IA ao abrir e mostra o estado dela no topo',async()=>{
  expect(calls.some(c=>c.action==='gf_automation')).toBe(false);
  expect(screen.getByText('IA automática ligada')).toBeTruthy();
 });
+
+it('navegação acessível: pular conteúdo, título da aba, item atual e menu móvel',async()=>{
+ setup();render(<App/>);await screen.findByRole('heading',{name:'Visão geral'});
+ expect(screen.getByRole('link',{name:'Pular para o conteúdo'}).getAttribute('href')).toBe('#conteudo');
+ expect(document.title).toBe('Visão geral · Grupo França');
+ const nav=within(screen.getByRole('navigation',{name:'Menu principal'}));
+ expect(nav.getByRole('button',{name:'Visão geral'}).getAttribute('aria-current')).toBe('page');
+ const toggle=screen.getByRole('button',{name:'Abrir menu'});
+ expect(toggle.getAttribute('aria-expanded')).toBe('false');
+ fireEvent.click(toggle);expect(toggle.getAttribute('aria-expanded')).toBe('true');
+ fireEvent.keyDown(window,{key:'Escape'});expect(toggle.getAttribute('aria-expanded')).toBe('false');
+});
+it('não atualiza com a aba escondida e avisa quando perde a conexão',async()=>{
+ vi.useFakeTimers({shouldAdvanceTime:true});
+ try{
+  setup();render(<App/>);await screen.findByRole('heading',{name:'Visão geral'});
+  const fetch=globalThis.fetch as unknown as ReturnType<typeof vi.fn>;
+  Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});
+  const before=fetch.mock.calls.length;
+  await act(async()=>{vi.advanceTimersByTime(16000)});
+  expect(fetch.mock.calls.length).toBe(before);
+  Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});
+  fetch.mockImplementation(async()=>{throw new TypeError('offline')});
+  await act(async()=>{vi.advanceTimersByTime(16000)});
+  await act(async()=>{vi.advanceTimersByTime(16000)});
+  expect(screen.getByText(/Sem conexão/)).toBeTruthy();
+ }finally{vi.useRealTimers();Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});}
+});
+
+it('explica quando a sessão expira',async()=>{
+ const {data}=setup();render(<App/>);await screen.findByRole('heading',{name:'Visão geral'});
+ data.user=undefined as unknown as typeof data.user;
+ const fetch=globalThis.fetch as unknown as ReturnType<typeof vi.fn>;const real=fetch.getMockImplementation() as (p:string,o?:RequestInit)=>Promise<unknown>;
+ fetch.mockImplementation(async(path:string,o?:RequestInit)=>path==='/api/session'?{ok:true,json:async()=>({token:'t',setup_required:false,user:null})}:real(path,o));
+ await act(async()=>{window.dispatchEvent(new Event('gf-session-expired'))});
+ expect(await screen.findByText('Sua sessão expirou. Entre de novo.')).toBeTruthy();
+});
