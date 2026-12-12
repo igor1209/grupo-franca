@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import {afterEach,beforeAll,expect,it,vi} from 'vitest';
 import {cleanup,fireEvent,render,screen} from '@testing-library/react';
-import {ErrorBoundary,Modal,Toast} from './components';
+import {ErrorBoundary,Modal,Temperature,Toast} from './components';
 beforeAll(()=>{HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','')};HTMLDialogElement.prototype.close=function(){this.removeAttribute('open')}});
 afterEach(()=>{cleanup();vi.useRealTimers()});
 it('aviso de erro é alerta, não some sozinho e tem botão nomeado',()=>{
@@ -26,4 +26,8 @@ it('erro de tela vira aviso com recarregar, não tela branca',()=>{
  render(<ErrorBoundary><Boom/></ErrorBoundary>);
  expect(screen.getByRole('alert').textContent).toContain('Algo deu errado');
  expect(screen.getByRole('button',{name:'Recarregar'})).toBeTruthy();
+});
+it('temperatura explica de onde vem',()=>{
+ render(<Temperature value="quente"/>);
+ expect(screen.getByText('Quente').closest('span')?.getAttribute('title')).toBe('Estimada pela IA a partir da conversa; mudanças passam pela aprovação do gerente');
 });

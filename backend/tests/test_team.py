@@ -51,6 +51,11 @@ class TeamAPITests(unittest.TestCase):
         self.assertEqual(self.state(self.manager)['config']['provider'],'França IA')
         guest.close()
 
+    def test_seller_sees_only_whether_automatic_ai_is_on(self):
+        connections=self.state(self.ana)['commercial']['connections']
+        self.assertEqual(connections['automation'],{'enabled':False})
+        self.assertEqual(connections['values'],{})
+
     def test_state_tells_the_panel_that_telephony_is_off(self):
         self.assertIs(self.state(self.ana)['telephony_hold'],True)
 
