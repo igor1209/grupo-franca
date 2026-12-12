@@ -42,3 +42,12 @@ it('409 é conflito real (ex.: duplicado): não repete',async()=>{
   await expect(api('/api/action',{action:'create'})).rejects.toThrow('duplicado');
   expect(fetchMock).toHaveBeenCalledTimes(1);
 });
+it('GET repete a ETag e, com 304, devolve os dados guardados com o relógio novo',async()=>{
+  const fetchMock=vi.fn()
+    .mockResolvedValueOnce({status:200,ok:true,headers:new Headers({ETag:'"a"'}),json:async()=>({leads:[1],now:'t1'})})
+    .mockResolvedValueOnce({status:304,ok:false,headers:new Headers({ETag:'"a"','X-SDR-Now':'t2'}),json:async()=>{throw new Error('sem corpo')}});
+  vi.stubGlobal('fetch',fetchMock);
+  await api('/api/state');
+  await expect(api('/api/state')).resolves.toEqual({leads:[1],now:'t2'});
+  expect(fetchMock.mock.calls[1][1].headers['If-None-Match']).toBe('"a"');
+});

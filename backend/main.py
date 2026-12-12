@@ -14,7 +14,7 @@ from pathlib import Path
 
 from starlette.concurrency import run_in_threadpool
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, JSONResponse, HTMLResponse
+from fastapi.responses import FileResponse, JSONResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from urllib.parse import urlsplit
@@ -336,7 +336,15 @@ def state(request: Request):
         if request.state.user['role']=='manager': result['security_alerts']=recent_alerts()
         from .voice.config import TELEPHONY_HOLD
         result['telephony_hold']=TELEPHONY_HOLD  # painel esconde discador e discagem enquanto a telefonia está desligada
-        return result
+        # ETag sem o relógio: nada mudou = 304 sem corpo (a atualização automática não rebaixa tudo).
+        clock=result.pop('now')
+        response=JSONResponse(result)
+        tag='"'+hashlib.sha256(response.body).hexdigest()[:20]+'"'
+        if request.headers.get('if-none-match')==tag:
+            return Response(status_code=304,headers={'ETag':tag,'X-SDR-Now':clock})
+        result['now']=clock
+        response=JSONResponse(result,headers={'ETag':tag})
+        return response
     finally: store.db.close()
 
 @app.get('/api/calendar')
