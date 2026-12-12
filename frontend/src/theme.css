@@ -392,3 +392,4 @@ main:focus { outline: none; }
 .side-panel h2:focus { outline: none; }
 .mfa-qr { display: block; margin: 8px auto; background: #fff; padding: 8px; border-radius: var(--gf-r-sm); }
 .sidebar .nav-count { margin-left: auto; min-width: 18px; padding: 0 5px; border-radius: var(--gf-r-pill); background: var(--tag-orange-bg); color: var(--tag-orange); font-size: var(--gf-fs-xs); text-align: center; }
+.disabled-reason { display: block; color: var(--gf-text-3); font-size: var(--gf-fs-sm); margin-top: 4px; flex-basis: 100%; }
