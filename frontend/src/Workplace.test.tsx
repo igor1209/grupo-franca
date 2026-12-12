@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import {
+  within,
   render,
   screen,
   fireEvent,
@@ -282,6 +283,8 @@ it("gerente zera o autenticador de um vendedor pela tela Equipe", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Usuários" }));
   fireEvent.click(screen.getByRole("button", { name: "Nova senha" }));
   fireEvent.click(screen.getByRole("button", { name: "Zerar autenticador" }));
+  expect(act).not.toHaveBeenCalled();
+  fireEvent.click(within(screen.getByRole("dialog", { name: "Confirmar ação" })).getByRole("button", { name: "Zerar autenticador" }));
   await waitFor(() => expect(act).toHaveBeenCalledWith({ action: "team_user_mfa_reset", user_id: 2 }));
 });
 it("Equipe não recarrega o relatório a cada atualização automática da tela, só depois de uma ação", async () => {
