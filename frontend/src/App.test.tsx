@@ -52,7 +52,7 @@ it('opens current navigation pages without the removed internal chat',async()=>{
  }
  for(const [group,pages] of [
   ['Histórico',[['Ligações individuais','Ligações individuais'],['Cadências','Histórico de cadências'],['Retornos','Retornos']]],
-  ['Configuração',[['Assistente','Assistente'],['Fluxo de Cadência','Cadências'],['Blacklist','Não contatar']]],
+  ['Configuração',[['Agentes de IA','Agentes de IA'],['Fluxo de Cadência','Cadências'],['Blacklist','Não contatar']]],
  ] as const){
   await userEvent.click(nav.getByRole('button',{name:group}));
   expect(nav.getByRole('button',{name:group}).getAttribute('aria-expanded')).toBe('true');
@@ -85,13 +85,13 @@ it('retains assistant settings across pages and uses a fixed dark theme',async()
  expect(screen.queryByRole('button',{name:'Ativar tema claro'})).toBeNull();
  const nav=within(screen.getByRole('navigation',{name:'Menu principal'}));
  await userEvent.click(nav.getByRole('button',{name:'Configuração'}));
- await userEvent.click(nav.getByRole('button',{name:'Assistente'}));
+ await userEvent.click(nav.getByRole('button',{name:'Agentes de IA'}));
  expect(screen.queryByLabelText('Motor de conversa')).toBeNull();
  fireEvent.change(screen.getByLabelText('Início do atendimento'),{target:{value:'8'}});
  await userEvent.click(screen.getByRole('button',{name:'Salvar assistente'}));
  await waitFor(()=>expect(calls.some(c=>c.action==='config'&&c.start==='8')).toBe(true));
  await userEvent.click(nav.getByRole('button',{name:'Visão geral'}));
- await userEvent.click(nav.getByRole('button',{name:'Assistente'}));
+ await userEvent.click(nav.getByRole('button',{name:'Agentes de IA'}));
  expect((screen.getByLabelText('Início do atendimento') as HTMLInputElement).value).toBe('8');
 });
 it('gerente baixa os dados de um contato em JSON (LGPD)',async()=>{
