@@ -42,7 +42,7 @@ export function LeadPanel({lead,state,manager,act,busy,edit,remove,block,close}:
       </section>}
       <section><h3>Necessidade</h3><p>{lead.need||'Sem necessidade registrada.'}</p>{lead.blocked?<p>Contato em Não contatar.</p>:null}</section>
       <div className="gf-actions">
-        {link&&<a className="btn primary" href={link} target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>}
+        {link&&<a className="btn primary" href={link} target="_blank" rel="noopener noreferrer" aria-label="Abrir WhatsApp (abre em nova aba)">Abrir WhatsApp</a>}
         {can(state,'edit')&&<Button onClick={()=>edit(lead)}>Editar cadastro</Button>}
         {!lead.blocked&&can(state,'message')&&<Button disabled={busy} onClick={()=>void act({action:'pause',id:lead.id})}>{lead.paused?'Retomar IA neste contato':'Pausar IA neste contato'}</Button>}
         {!lead.blocked&&can(state,'edit')&&<Button variant="danger-text" disabled={busy} onClick={()=>block(lead)}>Não contatar</Button>}
