@@ -106,6 +106,7 @@ export interface Proposal {
   motivo: string;
 }
 export interface State {
+  telephony_hold?: boolean;
   proposals?: Proposal[];
   secret_vault?: { salt: string; check: string } | null;
   secret_notes?: Record<string, string>;
