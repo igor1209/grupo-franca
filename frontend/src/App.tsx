@@ -1,10 +1,10 @@
 import {useCallback,useEffect,useState} from 'react';
-import {IconChartBar as ChartNoAxesColumnIncreasing,IconChartLine as ChartNoAxesCombined,IconLayoutKanban as LayoutGrid,IconUsers as Users,IconMessageCircle as MessageSquare,IconCalendar as CalendarDays,IconHistory as History,IconRobot as Bot,IconChartBar as BarChart3,IconChevronDown as ChevronDown,IconMenu2 as Menu,IconLogout as LogOut,IconKey as KeyRound,IconShieldCheck as ShieldCheck,IconRefresh as RefreshCw,IconAlertCircle as AlertCircle,IconCircleCheck as CheckCircle2} from '@tabler/icons-react';
+import {IconChartBar as ChartNoAxesColumnIncreasing,IconChartLine as ChartNoAxesCombined,IconLayoutKanban as LayoutGrid,IconUsers as Users,IconMessageCircle as MessageSquare,IconCalendar as CalendarDays,IconHistory as History,IconRobot as Bot,IconChartBar as BarChart3,IconChevronDown as ChevronDown,IconMenu2 as Menu,IconLogout as LogOut,IconKey as KeyRound,IconShieldCheck as ShieldCheck,IconRefresh as RefreshCw} from '@tabler/icons-react';
 import type {Icon as TablerIcon} from '@tabler/icons-react';
 import {Access} from './Access';
 import {api,connect} from './api';
 import {lock} from './secretNotes';
-import {Avatar,Brand,Button,EmptyArt,Loading,Modal} from './components';
+import {Avatar,Brand,Button,EmptyArt,Loading,Modal,Toast} from './components';
 import {can,type State,type Lead,type Page,type Action,type Session} from './types';
 import {Overview,SalesPipeline,Management} from './Workplace';
 import {Contacts,ContactForm,Growth,Agenda} from './Platform';
@@ -34,6 +34,7 @@ export default function App(){
   const [toast,setToast]=useState<{text:string;error:boolean}|null>(null);
   const [confirmation,setConfirmation]=useState<{text:string;data:Record<string,unknown>;label?:string;done?:()=>void}|null>(null);
   const notify=useCallback((text:string,error=false)=>setToast({text,error}),[]);
+  const closeToast=useCallback(()=>setToast(null),[]);
   const load=useCallback(async(background=false)=>{setState(await api<State>('/api/state',undefined,background));setError('');},[]);
   useEffect(()=>{
     document.documentElement.dataset.theme='dark';
@@ -46,7 +47,6 @@ export default function App(){
   },[load]);
   useEffect(()=>{if(!state?.user)return;const timer=setInterval(()=>{if(!busy)void load(true).catch(()=>{});},15000);return()=>clearInterval(timer);},[Boolean(state?.user),busy,load]);
   useEffect(()=>{if(session&&!session.user)lock();},[session]);// saiu, encerrou a sessão ou trocou o autenticador: a nota confidencial volta a ficar trancada
-  useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(null),5000);return()=>clearTimeout(timer);},[toast]);
   const act:Action=async data=>{
     setBusy(true);
     try{const result=await api<Record<string,unknown>>('/api/action',data);await load();return result;}
@@ -130,6 +130,6 @@ export default function App(){
               <label>Código do autenticador ou de recuperação<input name="code" required autoComplete="one-time-code" maxLength={64}/></label>
               <Button type="submit" disabled={busy}>Trocar autenticador</Button>
             </form></section>}</Modal>}
-    {toast&&<div className={'toast '+(toast.error?'error':'')} role="status">{toast.error?<AlertCircle size={18}/>:<CheckCircle2 size={18}/>}<span>{toast.text}</span><button onClick={()=>setToast(null)}>×</button></div>}
+    {toast&&<Toast toast={toast} close={closeToast}/>}
   </div>;
 }

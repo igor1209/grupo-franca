@@ -378,3 +378,6 @@ html[data-theme="dark"] .startup .btn { height: 32px; border-radius: var(--gf-r-
 /* Ação destrutiva em texto (Excluir, Não contatar): vermelho legível, sem caixa; a confirmação usa .btn.danger. */
 .app-shell .btn.danger-text { color: var(--tag-red); border-color: transparent; }
 .app-shell .btn.danger-text:hover:not(:disabled) { background: var(--tag-red-bg); border-color: transparent; }
+
+/* Aviso como popover: anula o centro automático do navegador e mantém a posição do rodapé. */
+.toast[popover] { top: auto; right: auto; margin: 0; overflow: visible; }
