@@ -66,6 +66,7 @@ async def lifespan(app):
     with with_store.db:
         with_store.db.execute("UPDATE gf_mail SET status='unknown',error='O processo foi interrompido durante o envio. Confira a caixa de e-mail antes de reconciliar.' WHERE status='sending'")
     whatsapp.schema(with_store)
+    with_store.prune_logs()
     with with_store.db:
         with_store.db.execute("UPDATE wa_sends SET status='unknown',error='Processo interrompido durante o envio. Confira no WhatsApp antes de repetir.' WHERE status='sending'")
     restore_ids = [r[0] for r in with_store.db.execute('SELECT id FROM wa_connections WHERE reconnect=1')]
