@@ -471,7 +471,7 @@ export function Contacts({
       (!blocked || lead.blocked) &&
       (!segment || p.segment === segment) &&
       (!source || p.source === source) &&
-      (!owner || (meta?.owner || "") === owner) &&
+      (!owner || (meta?.owner || "Sem responsável") === owner) &&
       (!origin || lead.origin === origin) &&
       (!stage || commercialStage(state,lead) === stage) &&
       `${lead.name} ${lead.company} ${lead.contact} ${p.email || ""} ${meta?.tags || ""}`
@@ -551,11 +551,11 @@ export function Contacts({
         )}
       </Header>
       <section className="card">
-        <details className="contact-filters"><summary>Filtros</summary><div className="gf-filters">
-          <SearchBox
-            value={query}
-            onChange={(value) => choose(setQuery, value)}
-          />
+        <SearchBox
+          value={query}
+          onChange={(value) => choose(setQuery, value)}
+        />
+        <details className="contact-filters"><summary>Filtros{[segment,source,owner,origin,stage].filter(Boolean).length?` (${[segment,source,owner,origin,stage].filter(Boolean).length} ativos)`:''}</summary><div className="gf-filters">
           {(
             [
               ["Segmento", segment, setSegment, "segment"],
@@ -901,7 +901,7 @@ export function Growth({ state, act, busy }: Props) {
                       ? (
                           (report.cohort[key] / report.approached) *
                           100
-                        ).toFixed(1)
+                        ).toFixed(1).replace(".", ",")
                       : "0"}
                     %
                   </b>

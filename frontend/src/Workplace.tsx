@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import {IconArrowUpRight as ArrowUpRight,IconChartBar as BarChart3,IconCalendarCheck as CalendarCheck,IconGripVertical as GripVertical,IconPlus as Plus,IconTarget as Target,IconUsers as Users} from '@tabler/icons-react';
 import { api, csv, date } from "./api";
 import { LuizaFunnel } from "./LuizaFunnel";
-import { Avatar, Button, Donut, Empty, Header, Modal, NewButton, Temperature } from "./components";
+import { Avatar, Button, Donut, Empty, Header, Modal, NewButton, Temperature, useConfirm } from "./components";
 const DONUT_COLORS = ["var(--tag-gray)", "var(--tag-sky)", "var(--tag-purple)", "var(--tag-turquoise)", "var(--tag-yellow)", "var(--tag-green)", "var(--tag-red)"];
 import { can, commercialStage, type Action, type State, type User } from "./types";
 
@@ -386,6 +386,7 @@ const auditLabels: Record<string, string> = {
   gf_secret_reset: "Apagou as notas confidenciais",
 };
 export function Management({ state, act: run, busy }: Props) {
+  const [ask, confirmDialog] = useConfirm();
   const [tab, setTab] = useState("performance"),
     [report, setReport] = useState<Report | null>(null),
     [failure, setFailure] = useState(""),
@@ -456,6 +457,7 @@ export function Management({ state, act: run, busy }: Props) {
   }
   return (
     <>
+      {confirmDialog}
       <Header title="Equipe" description="Gestão comercial e acessos." />
       <div className="work-tabs">
         {[
@@ -989,6 +991,7 @@ export function Management({ state, act: run, busy }: Props) {
               variant="danger-text"
               disabled={busy}
               onClick={async () => {
+                if (!(await ask(`Zerar o autenticador de ${reset.name}? No próximo acesso a pessoa precisa cadastrar um novo.`, "Zerar autenticador"))) return;
                 if (await act({ action: "team_user_mfa_reset", user_id: reset.id })) setReset(null);
               }}
             >
