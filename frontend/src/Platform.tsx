@@ -1460,7 +1460,7 @@ export function Integrations({ state, act, busy, notify }: Props) {
       {startReal && (
         <Modal
           title="Iniciar operação real"
-          description="O histórico será preservado. Relato, objetivo, prazo e reservas de teste serão reiniciados; a IA ficará pausada para este contato."
+          description="O histórico será preservado. Relato, objetivo, prazo e reservas de teste serão reiniciados; o modo de teste será encerrado para este contato."
           close={() => setStartReal(false)}
           busy={busy}
         >
