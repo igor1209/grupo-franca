@@ -311,6 +311,14 @@ class HTTPSecurityTests(unittest.TestCase):
                 self.assertEqual(self.client.post('/api/auth/mfa-confirm',json={'code':'000000'},headers=headers).status_code,400)
             self.assertIn('"action":"mfa-confirm","outcome":"denied"',logs.output[-1])
 
+    def test_unexpected_login_error_returns_json_without_details(self):
+        headers={'X-SDR-Token':self.token}
+        with patch.object(main.WorkspaceStore,'login',side_effect=RuntimeError('segredo interno')):
+            response=self.client.post('/api/auth/login',json={'username':'a','password':'b'},headers=headers)
+        self.assertEqual(response.status_code,500)
+        self.assertNotIn('segredo',response.text)
+        self.assertIn('error',response.json())
+
     def test_mfa_reset_locks_after_repeated_wrong_codes(self):
         """Senha vazada não pode ser usada para chutar códigos no reset do MFA sem trava."""
         mfa_key=base64.urlsafe_b64encode(bytes(range(32))).decode()

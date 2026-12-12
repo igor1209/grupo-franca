@@ -280,6 +280,9 @@ def authentication(operation: str, data: dict, request: Request):
         if operation.startswith('mfa-'): security_event(operation,'denied',request)
         return JSONResponse({'error':str(exc)},400)
     except sqlite3.IntegrityError: return JSONResponse({'error':'Conta já cadastrada.'},409)
+    except Exception as exc:
+        print(f'erro interno em /api/auth/{operation}: {type(exc).__name__}',file=sys.stderr)  # só o tipo: a mensagem pode ter dados
+        return JSONResponse({'error':'Erro interno. Tente de novo; se repetir, avise o administrador.'},500)
     finally: store.db.close()
 
 @app.get('/oauth/google/callback')
