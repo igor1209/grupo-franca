@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import {afterEach,expect,it,vi} from 'vitest';
-import {api} from './api';
+import {api,plural} from './api';
 
 afterEach(()=>vi.unstubAllGlobals());
 
@@ -50,4 +50,9 @@ it('GET repete a ETag e, com 304, devolve os dados guardados com o relógio novo
   await api('/api/state');
   await expect(api('/api/state')).resolves.toEqual({leads:[1],now:'t2'});
   expect(fetchMock.mock.calls[1][1].headers['If-None-Match']).toBe('"a"');
+});
+it('plural escolhe a forma certa',()=>{
+  expect(plural(1,'contato','contatos')).toBe('1 contato');
+  expect(plural(0,'contato','contatos')).toBe('0 contatos');
+  expect(plural(3,'proposta','propostas')).toBe('3 propostas');
 });
