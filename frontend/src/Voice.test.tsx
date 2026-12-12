@@ -111,3 +111,15 @@ it('com a telefonia desativada mostra só o status e o roteiro, sem instruções
   expect(screen.queryByText('Limites, orçamento e retenção')).toBeNull();
   expect(screen.queryByRole('button',{name:'Ativar operação'})).toBeNull();
 });
+
+it('com a telefonia desligada esconde discador e botão de discagem',async()=>{
+  const held={...snapshot,telephony_hold:true};
+  vi.stubGlobal('fetch',vi.fn(async()=>new Response(JSON.stringify(held))));
+  render(<VoicePanel state={fixture()} mode="campaigns"/>);
+  await screen.findByRole('heading',{name:/Fila persistente|Retornos combinados/});
+  expect(screen.queryByRole('heading',{name:'Campanhas · Discador progressivo'})).toBeNull();
+  expect(screen.queryByText(/Telefonia: desativada/)).toBeNull();
+  cleanup();
+  render(<Contacts state={{...fixture(),telephony_hold:true}} act={vi.fn()} busy={false} open={vi.fn()} edit={vi.fn()} newContact={vi.fn()}/>);
+  expect(screen.queryByRole('button',{name:/Adicionar à discagem/})).toBeNull();
+});
