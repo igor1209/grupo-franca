@@ -2,6 +2,7 @@ import {useState} from 'react';
 import {Button,Empty,Header,useConfirm} from './components';
 import {date} from './api';
 import {type Action,type Proposal,type State} from './types';
+import {FACTS} from './LeadPanel';
 
 const LEVEL: Record<string, string> = {frio: 'Frio', morno: 'Morno', quente: 'Quente'};
 const STATUS: Record<Proposal['status'], string> = {pendente: 'Pendente', aprovada: 'Aprovada', rejeitada: 'Rejeitada', obsoleta: 'Obsoleta'};
@@ -27,19 +28,20 @@ export function Approvals({state, act, busy}: {state: State; act: Action; busy: 
         {items.length === 0 ? (
           <Empty title="Nenhuma proposta" description="Quando um agente sugerir uma temperatura, ela aparece aqui." />
         ) : (
-          <ul className="approval-list">
-            {items.map(p => (
+          <>{[items.filter(p => p.status === 'pendente'), items.filter(p => p.status !== 'pendente')].map((group, decided) => {
+            const list = <ul className="approval-list">
+            {group.map(p => (
               <li key={p.id} className="approval-item" aria-label={`Proposta ${p.id} de ${p.company || p.name}`}>
                 <header>
                   <strong>{p.company || p.name}</strong>
                   <span className={`status ${p.status === 'aprovada' ? 'green' : p.status === 'pendente' ? 'amber' : 'red'}`}>{STATUS[p.status]}</span>
                 </header>
                 <p>
-                  Base <b>{LEVEL[p.valor_base]}</b> → proposta <b>{LEVEL[p.valor_proposto]}</b> · {p.fatos_contados} {p.fatos_contados === 1 ? 'fato' : 'fatos'} · agente <code>{p.agent}</code> · {date(p.created)}
+                  Base <b>{LEVEL[p.valor_base]}</b> → proposta <b>{LEVEL[p.valor_proposto]}</b> · {p.fatos_contados} {p.fatos_contados === 1 ? 'fato' : 'fatos'} · Sugerido pela IA · {date(p.created)}
                 </p>
                 <p className="approval-why">{p.justificativa}</p>
                 <ul className="approval-evidence" aria-label="Evidências">
-                  {p.evidencias.map(e => <li key={e.campo + e.trecho}><b>{e.campo}:</b> “{e.trecho}”</li>)}
+                  {p.evidencias.map(e => <li key={e.campo + e.trecho}><b>{FACTS[e.campo] ?? e.campo}:</b> “{e.trecho}”</li>)}
                 </ul>
                 {p.status === 'pendente' ? (
                   <div className="approval-actions">
@@ -56,7 +58,10 @@ export function Approvals({state, act, busy}: {state: State; act: Action; busy: 
                 )}
               </li>
             ))}
-          </ul>
+          </ul>;
+            // Decididas ficam recolhidas: a fila do gerente é o que ainda espera decisão.
+            return !group.length ? null : decided ? <details key="decided"><summary>Decididas ({group.length})</summary>{list}</details> : <div key="pending">{list}</div>;
+          })}</>
         )}
       </section>
     </>
