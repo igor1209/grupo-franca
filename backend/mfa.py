@@ -96,8 +96,18 @@ def begin_enrollment(store, token):
     with store.db:
         store.db.execute('UPDATE team_mfa_challenges SET pending_secret=? WHERE token=?',
                          (seal(row['user_id'],secret),row['token']))
-    return {'secret':secret,'uri':pyotp.TOTP(secret).provisioning_uri(
-        name=user['username'],issuer_name='Grupo Franca SDR')}
+    uri=pyotp.TOTP(secret).provisioning_uri(name=user['username'],issuer_name='Grupo Franca SDR')
+    return {'secret':secret,'uri':uri,'qr':_qr(uri)}
+
+
+def _qr(text):
+    """QR em SVG (sem imagem externa): o celular lê a chave em vez de digitar 32 letras."""
+    import io
+    import qrcode
+    import qrcode.image.svg
+    out = io.BytesIO()
+    qrcode.make(text, image_factory=qrcode.image.svg.SvgPathImage, box_size=8, border=2).save(out)
+    return 'data:image/svg+xml;base64,' + base64.b64encode(out.getvalue()).decode()
 
 
 def _totp_step(secret, code, last_step=-1):
