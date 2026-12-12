@@ -264,6 +264,13 @@ class TeamStore(GrowthStore):
             self.db.rollback()
             raise
 
+    def prune_logs(self, days=180):
+        """Na partida: tentativas de login vencidas e auditoria antiga dos agentes (cresciam sem limite)."""
+        limit = (now() - timedelta(days=days)).isoformat(timespec='seconds')
+        with self.db:
+            self.db.execute('DELETE FROM team_auth_attempts WHERE until<?', (time.time(),))
+            self.db.execute('DELETE FROM gf_agent_audit WHERE created<?', (limit,))
+
     def login(self, username, password, remote):
         username = str(username).strip().lower()[:100]
         # Trava o par conta+IP (8 erros) e o IP (30 erros, vários usuários). Não trava a conta sozinha:
