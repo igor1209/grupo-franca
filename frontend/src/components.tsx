@@ -46,7 +46,7 @@ export function Brand({className=""}:{className?:string}) {
 }
 const TEMPERATURE:Record<string,string>={frio:'sky',morno:'yellow',quente:'orange'};
 /** Chance of closing, from how much the contact told Luiza; nothing while we know nothing. */
-export function Temperature({value}:{value:string}){return TEMPERATURE[value]?<span className={'status '+TEMPERATURE[value]}><i/>{value[0].toUpperCase()+value.slice(1)}</span>:null}
+export function Temperature({value}:{value:string}){return TEMPERATURE[value]?<span className={'status '+TEMPERATURE[value]} title="Estimada pela IA a partir da conversa; mudanças passam pela aprovação do gerente"><i/>{value[0].toUpperCase()+value.slice(1)}</span>:null}
 /** Confirmação única do app para ações sem volta: mesma janela, "Voltar" e botão vermelho com o verbo da ação. */
 export function useConfirm(){
  const [ask,setAsk]=useState<{text:string;label:string;resolve:(ok:boolean)=>void}|null>(null);
