@@ -28,6 +28,20 @@ class GoogleAccountsTests(unittest.TestCase):
     def finish(self,q,calendar='ana@example.test',scopes=None):
         result={'refresh_token':'PRIVATE_REFRESH','access_token':'PRIVATE_ACCESS','scope':' '.join(ga.SCOPES if scopes is None else scopes)}
         with patch.object(ga.connectors,'http_json',side_effect=[result,{'id':calendar}]):self.vault.finish('code',q['state'][0])
+    def test_company_mail_and_automation_survive_per_user_binding(self):
+        """E-mail da empresa, teste de conexão e IA automática não podem se perder ao trocar de requisição."""
+        legacy=Credentials();self.store.credentials=legacy;ga.bind(self.store,self.user)
+        self.store.credentials.configure({'GF_SMTP_HOST':'smtp.example.test'})
+        self.store.credentials.checked['smtp']='agora'
+        self.store.credentials.automation.update(enabled=True)
+        self.assertEqual(legacy.get('GF_SMTP_HOST'),'smtp.example.test')
+        self.assertIn('smtp',legacy.checked)
+        self.assertTrue(legacy.automation['enabled'])
+        ga.bind(self.store,self.user)  # próxima requisição
+        self.assertIn('smtp',self.store.credentials.checked)
+        self.assertEqual(self.store.credentials.get('GF_SMTP_HOST'),'smtp.example.test')
+        self.store.credentials.checked['google']='pessoal'
+        self.assertNotIn('google',legacy.checked)
     def test_only_calendar_scopes_pkce_and_no_login_identity(self):
         q=self.start();self.assertEqual(set(q['scope'][0].split()),ga.SCOPES)
         self.assertNotIn('openid',q['scope'][0]);self.assertNotIn('email',q['scope'][0]);self.assertNotIn('profile',q['scope'][0]);self.assertEqual(q['code_challenge_method'],['S256'])
