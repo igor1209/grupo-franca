@@ -177,7 +177,7 @@ export function VoiceSettings({state}:{state:State}) {
   const {data,error,busy,action,refresh}=useVoice(state.user?.role==='manager');
   const [testLead,setTestLead]=useState(''),[testing,setTesting]=useState(false),[batching,setBatching]=useState(false),[testBatch,setTestBatch]=useState<string[]>([]);
   if(state.user?.role!=='manager')return null;
-  if(!data)return <section className="card work-pad"><h2>SDR de voz</h2><p role={error?'alert':undefined}>{error||'Carregando configuração de voz…'}</p></section>;
+  if(!data)return <section className="card work-pad"><h2>Luiza</h2><p role={error?'alert':undefined}>{error||'Carregando configuração de voz…'}</p></section>;
   const ready=data.readiness,p=ready.policy;
   const content=data.version?.content;
   async function policySave(e:FormEvent<HTMLFormElement>){
