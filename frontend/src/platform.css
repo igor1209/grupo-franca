@@ -4,7 +4,7 @@
 }
 .gf-pad > h2 {
   margin: 0 0 14px;
-  font-size: 17px;
+  font-size: var(--gf-fs-lg);
 }
 .gf-pad > p,
 .gf-connection p {
@@ -53,7 +53,7 @@
   gap: 8px;
   margin: 16px 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--gf-fs-sm);
 }
 .gf-check input {
   width: 15px;
@@ -123,7 +123,7 @@
   grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
 }
 .gf-metrics .metric > span {
-  font-size: 12px;
+  font-size: var(--gf-fs-sm);
 }
 .gf-metrics .metric > small {
   color: var(--muted);
@@ -141,7 +141,7 @@
 .gf-pad summary {
   cursor: pointer;
   color: #a5c4ff;
-  font-size: 12px;
+  font-size: var(--gf-fs-sm);
 }
 @media (max-width: 900px) {
   .gf-status-grid {

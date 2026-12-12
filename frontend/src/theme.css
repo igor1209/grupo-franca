@@ -39,7 +39,7 @@
 
   /* Fonte */
   --gf-font: Inter, "Segoe UI", sans-serif;
-  --gf-fs-xs: 11px; --gf-fs-sm: 12px; --gf-fs: 13px; --gf-fs-lg: 16px; --gf-fs-xl: 20px;
+  --gf-fs-xs: 11px; --gf-fs-sm: 12px; --gf-fs: 13px; --gf-fs-lg: 16px; --gf-fs-xl: 20px; --gf-fs-display: 24px; /* escala única: 5 tamanhos de texto + 1 para números e títulos de página */
 }
 
 /* Tags por significado: fundo escuro + texto claro da mesma matiz */
@@ -165,7 +165,7 @@ html[data-theme="dark"] body {
 .app-shell .person-button > span:last-child { display: inline-flex; align-items: baseline; gap: 8px; }
 .app-shell .person-button b { font-size: var(--gf-fs); font-weight: 500; }
 .app-shell .person-button small { font-size: var(--gf-fs-sm); color: var(--gf-text-3); margin: 0; }
-.app-shell .avatar { width: 20px; height: 20px; font-size: 10px; border-radius: 50%; }
+.app-shell .avatar { width: 20px; height: 20px; font-size: var(--gf-fs-xs); border-radius: 50%; }
 .app-shell .table-wrap small.owner { font-size: var(--gf-fs-sm); color: var(--gf-text-3); }
 .app-shell .table-wrap td small.owner { display: inline; margin-left: 8px; }
 .app-shell .status, .app-shell .stage-tag { border: 0; }
@@ -191,7 +191,7 @@ html[data-theme="dark"] body {
 .app-shell .work-stats { gap: 8px; margin-bottom: 12px; }
 .app-shell .work-stats article { padding: 12px 16px; gap: 4px 8px; }
 .app-shell .work-stats article > span { font-size: var(--gf-fs-sm); color: var(--gf-text-3); }
-.app-shell .work-stats article > b { font-size: 24px; font-weight: 600; letter-spacing: 0; color: var(--gf-text); }
+.app-shell .work-stats article > b { font-size: var(--gf-fs-display); font-weight: 600; letter-spacing: 0; color: var(--gf-text); }
 .app-shell .work-stats article svg { width: 16px; height: 16px; }
 .app-shell .work-stats article:nth-child(1) svg { color: var(--tag-sky); }
 .app-shell .work-stats article:nth-child(2) svg { color: var(--tag-purple); }
@@ -205,7 +205,7 @@ html[data-theme="dark"] body {
 .app-shell .work-stats .temp-quente > b { color: var(--tag-orange); }
 .app-shell .work-stats .temp-frio > span, .app-shell .work-stats .temp-morno > span, .app-shell .work-stats .temp-quente > span { color: var(--gf-text-2); }
 .app-shell .metric > span { font-size: var(--gf-fs-sm); color: var(--gf-text-3); }
-.app-shell .metric strong, .app-shell .metric b { font-size: 24px; font-weight: 600; }
+.app-shell .metric strong, .app-shell .metric b { font-size: var(--gf-fs-display); font-weight: 600; }
 .app-shell .metric { padding: 12px 16px; }
 
 /* Funil compacto da Visão geral: cada etapa com a cor da sua tag */
@@ -328,7 +328,7 @@ html[data-theme="dark"] .gf-error, html[data-theme="dark"] .access-card [role="a
 .app-shell .donut { display: flex; align-items: center; gap: 24px; margin: 8px 0 16px; flex-wrap: wrap; }
 .app-shell .donut svg { flex: 0 0 auto; }
 .app-shell .donut-track { stroke: var(--gf-control); }
-.app-shell .donut-total { fill: var(--gf-text); font-size: 22px; font-weight: 600; }
+.app-shell .donut-total { fill: var(--gf-text); font-size: var(--gf-fs-xl); font-weight: 600; }
 .app-shell .donut-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; min-width: 160px; }
 .app-shell .donut-legend li { display: flex; align-items: center; gap: 8px; font-size: var(--gf-fs); color: var(--gf-text-2); }
 .app-shell .donut-legend i { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }

@@ -1,7 +1,7 @@
 .sidebar .brand {background:transparent!important;border:0;padding:0 16px 20px;}
 .sidebar .official-logo,.official-logo {background:transparent!important;mix-blend-mode:screen;}
 .sidebar nav .nav-submenu {margin:0 0 8px 20px;padding-left:10px;border-left:1px solid #35353a;}
-.sidebar nav .nav-submenu button {height:34px;font-size:12px;margin:2px 0;padding-left:12px;}
+.sidebar nav .nav-submenu button {height:34px;font-size:var(--gf-fs-sm);margin:2px 0;padding-left:12px;}
 .sidebar nav .group-selected {outline:1px solid var(--blue);outline-offset:-1px;}
 .sidebar nav .nav-group>button>svg:last-child {margin-left:auto;transition:transform .15s;}
 .sidebar nav .chevron-open {transform:rotate(180deg);}

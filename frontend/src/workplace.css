@@ -69,7 +69,7 @@ main{
   border: 0;
   border-radius: 7px;
   color: #d4d4d8;
-  font-size: 12px;
+  font-size: var(--gf-fs-sm);
   text-align: left;
   box-shadow: none;
 }
@@ -94,7 +94,7 @@ main{
   margin-left: auto;
   background: #28282d;
   color: #ddd;
-  font-size: 10px;
+  font-size: var(--gf-fs-xs);
 }
 .sidebar-footer{
   padding: 14px 0;
@@ -115,14 +115,14 @@ main{
   min-width: 0;
 }
 .account b{
-  font-size: 11px;
+  font-size: var(--gf-fs-xs);
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .account small{
-  font-size: 10px;
+  font-size: var(--gf-fs-xs);
 }
 .account .btn.icon{
   width: 25px;
@@ -133,7 +133,7 @@ main{
   width: 28px;
   height: 28px;
   min-width: 28px;
-  font-size: 10px;
+  font-size: var(--gf-fs-xs);
 }
 .topbar{
   height: 62px;
@@ -142,7 +142,7 @@ main{
   background: #060606;
 }
 .breadcrumbs b{
-  font-size: 12px;
+  font-size: var(--gf-fs-sm);
   color: #cfcfd4;
 }
 main{
@@ -150,14 +150,14 @@ main{
   animation: none !important;
 }
 h1{
-  font-size: 25px;
+  font-size: var(--gf-fs-display);
   letter-spacing: -0.6px;
 }
 h2{
-  font-size: 14px;
+  font-size: var(--gf-fs);
 }
 h3{
-  font-size: 13px;
+  font-size: var(--gf-fs);
 }
 .page-heading{
   margin-bottom: 22px;
@@ -211,7 +211,7 @@ select{
   background: #101010;
   color: #efeff3;
   border-color: #303034;
-  font-size: 12px;
+  font-size: var(--gf-fs-sm);
 }
 input:focus,
 textarea:focus,
@@ -261,7 +261,7 @@ textarea::placeholder{
   color: #b9b9c2;
 }
 .empty p{
-  font-size: 11px;
+  font-size: var(--gf-fs-xs);
 }
 .table-wrap{
   overflow-x: auto;
@@ -282,7 +282,7 @@ table tbody tr:hover{
   background: transparent;
 }
 .data-note{
-  font-size: 10px;
+  font-size: var(--gf-fs-xs);
   margin-top: 10px;
 }
 .work-pad{
@@ -319,13 +319,13 @@ table tbody tr:hover{
   color: var(--violet);
 }
 .work-stats article > span{
-  font-size: 11px;
+  font-size: var(--gf-fs-xs);
   color: #a8a8b2;
   grid-column: 1;
   grid-row: 1;
 }
 .work-stats article > b{
-  font-size: 28px;
+  font-size: var(--gf-fs-display);
   line-height: 1;
   grid-column: 1/-1;
   color: #f4f4f7;
@@ -355,7 +355,7 @@ table tbody tr:hover{
 }
 .work-list-row b{
   display: block;
-  font-size: 12px;
+  font-size: var(--gf-fs-sm);
 }
 .work-list-row small{
   display: block;
@@ -364,7 +364,7 @@ table tbody tr:hover{
 .count-badge{
   background: #29252f;
   color: var(--violet);
-  font-size: 11px;
+  font-size: var(--gf-fs-xs);
   padding: 4px 8px;
   border-radius: 6px;
 }
@@ -382,7 +382,7 @@ table tbody tr:hover{
   background: none;
   color: #9696a0;
   white-space: nowrap;
-  font-size: 12px;
+  font-size: var(--gf-fs-sm);
 }
 .work-tabs button.active{
   color: var(--violet);
@@ -399,14 +399,14 @@ table tbody tr:hover{
 .work-filter label{
   display: grid;
   gap: 6px;
-  font-size: 11px;
+  font-size: var(--gf-fs-xs);
 }
 .work-filter input{
   max-width: 260px;
 }
 .work-explanation{
   margin-top: 18px;
-  font-size: 11px;
+  font-size: var(--gf-fs-xs);
 }
 .work-explanation p{
   margin-top: 10px;
@@ -429,7 +429,7 @@ table tbody tr:hover{
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: var(--gf-fs-sm);
 }
 .work-permissions input,
 .work-check input{
@@ -462,10 +462,10 @@ table tbody tr:hover{
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: var(--gf-fs-sm);
 }
 .sales-column > header > b{
-  font-size: 11px;
+  font-size: var(--gf-fs-xs);
   border-radius: 5px;
   background: #252129;
   padding: 3px 8px;
@@ -517,7 +517,7 @@ table tbody tr:hover{
   border: 0;
   padding: 0;
   text-align: left;
-  font-size: 12px;
+  font-size: var(--gf-fs-sm);
 }
 .sales-lead-title button:hover{
   color: var(--violet);
@@ -526,7 +526,7 @@ table tbody tr:hover{
   color: #777;
 }
 .sales-lead small{
-  font-size: 10px;
+  font-size: var(--gf-fs-xs);
 }
 .sales-lead footer{
   display: flex;
@@ -535,12 +535,12 @@ table tbody tr:hover{
   border-top: 1px solid #26262b;
   margin-top: 6px;
   padding-top: 4px;
-  font-size: 10px;
+  font-size: var(--gf-fs-xs);
   color: #a5a5ad;
 }
 .sales-lead select{
   width: 100%;
-  font-size: 10px;
+  font-size: var(--gf-fs-xs);
   padding: 7px 8px;
 }
 .sales-lead.dragging{
@@ -551,7 +551,7 @@ table tbody tr:hover{
   box-shadow: inset 0 0 0 1px var(--blue);
 }
 .sales-empty{
-  font-size: 11px;
+  font-size: var(--gf-fs-xs);
   text-align: center;
   padding: 30px 0;
   color: #777;
@@ -588,7 +588,7 @@ table tbody tr:hover{
   color: var(--violet);
 }
 .access-title h1{
-  font-size: 22px;
+  font-size: var(--gf-fs-xl);
 }
 .access-card form{
   display: grid;
@@ -598,10 +598,10 @@ table tbody tr:hover{
 .access-card label{
   display: grid;
   gap: 8px;
-  font-size: 12px;
+  font-size: var(--gf-fs-sm);
 }
 .access-card p{
-  font-size: 12px;
+  font-size: var(--gf-fs-sm);
 }
 .access-card .btn{
   margin-top: 4px;
@@ -617,7 +617,7 @@ dialog::backdrop{
 dialog label{
   display: grid;
   gap: 7px;
-  font-size: 12px;
+  font-size: var(--gf-fs-sm);
   margin-bottom: 12px;
 }
 dialog .work-permissions label{
@@ -626,7 +626,7 @@ dialog .work-permissions label{
 }
 .advanced-agent > summary{
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--gf-fs-sm);
   color: #bbb;
 }
 .advanced-agent > .page-heading{
@@ -730,7 +730,7 @@ dialog .work-permissions label{
     padding: 14px;
   }
   .work-stats article > b{
-    font-size: 24px;
+    font-size: var(--gf-fs-display);
   }
   .sales-board{
     grid-template-columns: repeat(7, 245px);
@@ -760,7 +760,7 @@ dialog .work-permissions label{
 }
 .contact-filters > summary{
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--gf-fs-sm);
   color: var(--violet);
 }
 .contact-filters .gf-filters{
@@ -771,9 +771,9 @@ dialog .work-permissions label{
 
 .luiza-funnel{display:grid;gap:14px;margin-bottom:16px}
 .luiza-funnel small{display:block;color:var(--muted)}
-.luiza-funnel .work-title label{display:flex;gap:8px;align-items:center;font-size:12px}
+.luiza-funnel .work-title label{display:flex;gap:8px;align-items:center;font-size:var(--gf-fs-sm)}
 .stair{display:grid;gap:6px}
-.stair>div{display:grid;grid-template-columns:minmax(120px,max-content) 1fr auto;gap:10px;align-items:center;font-size:12px}
+.stair>div{display:grid;grid-template-columns:minmax(120px,max-content) 1fr auto;gap:10px;align-items:center;font-size:var(--gf-fs-sm)}
 .stair>div>i{display:block;height:22px;border-radius:6px;background:var(--blue)}
 .stair>div:nth-child(2)>i{background:var(--violet)}
 .stair>div:nth-child(3)>i{background:var(--green,#1f9d6b)}
