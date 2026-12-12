@@ -167,6 +167,23 @@ class HTTPSecurityTests(unittest.TestCase):
         self.assertEqual(blocked.status_code, 429)
         self.assertGreater(int(blocked.headers['retry-after']), 0)
 
+    def test_rotating_cookies_and_unknown_auth_names_do_not_escape_limits(self):
+        headers={'X-SDR-Token':self.token}
+        codes=[]
+        for i in range(500):
+            self.client.cookies.set('gf_session',f'x{i}')
+            codes.append(self.client.post('/api/action',json={},headers=headers).status_code)
+        self.client.cookies.clear()
+        self.assertIn(429,codes)
+        codes=[self.client.post(f'/api/auth/inventada{i}',json={},headers=headers).status_code for i in range(40)]
+        self.assertIn(429,codes)
+
+    def test_google_callback_is_rate_limited_and_skips_the_global_lock(self):
+        with patch.object(main.service,'lock') as lock:
+            codes=[self.client.get('/oauth/google/callback?state=x&code=y').status_code for _ in range(25)]
+        self.assertIn(429,codes)
+        lock.__enter__.assert_not_called()
+
     def test_sql_payload_is_data_and_never_changes_schema(self):
         headers = {'X-SDR-Token': self.token}
         setup = self.client.post('/api/auth/setup', json={'password':'Safe.Manager.Password.2030'}, headers=headers)
