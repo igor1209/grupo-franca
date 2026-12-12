@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 from fastapi.testclient import TestClient
 from backend import main, whatsapp
-from backend.team import TeamStore, DEFAULT_PERMISSIONS
+from backend.team import TeamStore, DEFAULT_PERMISSIONS, AccessError, Throttled
 
 class TeamAPITests(unittest.TestCase):
     def setUp(self):
@@ -439,3 +439,34 @@ class WhatsAppConnectorSetupTests(unittest.TestCase):
             store.db.close()
 
 if __name__=='__main__': unittest.main()
+
+
+class LoginLockTests(unittest.TestCase):
+    """Bloqueio de login: por conta+IP, não pela conta inteira (senão qualquer um trava o gerente)."""
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory()
+        self.store=TeamStore(Path(self.temp.name)/'x.sqlite3')
+        self.store.setup('Manager.Password.2030')
+
+    def tearDown(self):
+        self.store.db.close();self.temp.cleanup()
+
+    def test_attacker_ip_cannot_lock_the_manager_out_from_another_ip(self):
+        for _ in range(8):
+            with self.assertRaises(AccessError): self.store.login('admin','errada','10.0.0.66')
+        with self.assertRaises(Throttled): self.store.login('admin','Manager.Password.2030','10.0.0.66')
+        self.assertTrue(self.store.login('admin','Manager.Password.2030','10.0.0.5'))
+
+    def test_one_ip_trying_many_accounts_is_still_throttled(self):
+        for i in range(30):
+            with self.assertRaises(AccessError): self.store.login(f'user{i}','errada','10.0.0.66')
+        with self.assertRaises(Throttled): self.store.login('outro','errada','10.0.0.66')
+
+    def test_http_login_lock_answers_429_with_retry_after(self):
+        from fastapi.testclient import TestClient
+        with patch.object(main,'DB',Path(self.temp.name)/'x.sqlite3'), TestClient(main.app,base_url='http://127.0.0.1:8780') as client:
+            headers={'X-SDR-Token':client.get('/api/session').json()['token']}
+            for _ in range(8): client.post('/api/auth/login',json={'username':'admin','password':'errada'},headers=headers)
+            blocked=client.post('/api/auth/login',json={'username':'admin','password':'errada'},headers=headers)
+        self.assertEqual(blocked.status_code,429)
+        self.assertEqual(blocked.headers['retry-after'],'900')

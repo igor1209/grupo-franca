@@ -20,7 +20,7 @@ from urllib.parse import urlsplit
 
 from .core import PHASES, now
 from .commercial import GrowthService as CommercialService
-from .team import TeamStore as WorkspaceStore, AccessError, authorize, scoped_state, password_hash, verify_password
+from .team import TeamStore as WorkspaceStore, AccessError, Throttled, authorize, scoped_state, password_hash, verify_password
 from .commercial import RUNTIME
 from . import whatsapp, google_accounts, calendar_view, agents, agent_api
 from .voice.api import install as install_voice_api
@@ -273,6 +273,9 @@ def authentication(operation: str, data: dict, request: Request):
         response.set_cookie('gf_session',cookie,httponly=True,samesite='strict',max_age=12*3600,path='/',secure=request.url.scheme=='https')
         security_event(operation,'success',request,uid)
         return response
+    except Throttled as exc:
+        security_event(operation,'denied',request)
+        return JSONResponse({'error':str(exc)},429,headers={'Retry-After':'900'})
     except AccessError as exc:
         security_event(operation,'denied',request)
         return JSONResponse({'error':str(exc)},401)
