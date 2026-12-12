@@ -58,3 +58,13 @@ it('shows an empty state with no proposals', () => {
   render(<Approvals state={stateWith([])} act={vi.fn()} busy={false} />);
   expect(screen.getByText('Nenhuma proposta')).toBeTruthy();
 });
+
+it('pendentes primeiro, decididas recolhidas, campo e agente legíveis', () => {
+  render(<Approvals state={stateWith([{...base, id: 8, status: 'aprovada', decided_at: '2026-11-27T03:00:00'}, base])} act={vi.fn()} busy={false} />);
+  const items = screen.getAllByRole('listitem').filter(li => li.classList.contains('approval-item'));
+  expect(items[0].getAttribute('aria-label')).toBe('Proposta 7 de Empresa Exemplo');
+  expect(items[1].closest('details')?.querySelector('summary')?.textContent).toBe('Decididas (1)');
+  expect(items[0].textContent).toContain('Sugerido pela IA');
+  expect(items[0].textContent).not.toContain('classificador');
+  expect(items[0].textContent).toContain('Prazo:');
+});

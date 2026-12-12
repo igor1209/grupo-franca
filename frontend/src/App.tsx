@@ -78,6 +78,7 @@ export default function App(){
   const confirm=(text:string,data:Record<string,unknown>,options?:{label?:string;done?:()=>void})=>setConfirmation({text,data,...options});
   const activeHistory=['history_calls','history_cadences'].includes(page);
   const activeSettings=['settings','cadences','blocked','integrations'].includes(page);
+  const pendingProposals=(state.proposals??[]).filter(p=>p.status==='pendente').length;
   const overdue=state.leads.filter(l=>l.followup&&!l.blocked&&l.followup<=state.now).length;
   const title=menu.find(([key])=>key===page)?.[1]||titles[page]||'Grupo França';
   document.title=title+' · Grupo França';
@@ -97,7 +98,7 @@ export default function App(){
         </div>}
         {manager&&<span className="nav-label">Gestão</span>}
         {manager&&<button disabled={busy} className={page==='team'?'active':''} onClick={()=>navigate('team')}><BarChart3 size={18}/><span>Equipe</span></button>}
-        {manager&&<button disabled={busy} className={page==='approvals'?'active':''} onClick={()=>navigate('approvals')}><ShieldCheck size={18}/><span>Aprovações{(state.proposals??[]).some(p=>p.status==='pendente')?' •':''}</span></button>}
+        {manager&&<button disabled={busy} className={page==='approvals'?'active':''} onClick={()=>navigate('approvals')}><ShieldCheck size={18}/><span>Aprovações</span>{pendingProposals>0&&<span className="nav-count" aria-label={pendingProposals+' pendentes'}>{pendingProposals}</span>}</button>}
       </nav>
       <div className="sidebar-footer"><div className="account"><Avatar name={state.user?.name||'Gerente'}/><div><b>{state.user?.name}</b><small>{manager?'Gerente':'Vendedor'}</small></div>
         <Button variant="icon" title="Alterar senha" onClick={()=>{setPasswordError('');setPassword(true);}}><KeyRound size={16}/></Button>
