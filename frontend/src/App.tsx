@@ -38,7 +38,6 @@ export default function App(){
   useEffect(()=>{
     document.documentElement.dataset.theme='dark';
     connect().then(async s=>{setSession(s);if(s.user&&!s.user.must_change){
-      if(s.user.role==='manager')await api('/api/action',{action:'gf_automation',enabled:false});
       await load();
     }}).catch(e=>setError(e.message));
     const expired=()=>{lock();setState(null);setSelected(null);setForm(null);setConfirmation(null);setPassword(false);connect().then(async s=>{setSession(s);if(s.user&&!s.user.must_change)await load();}).catch(e=>setError(e.message));};
@@ -58,6 +57,8 @@ export default function App(){
   if(session&&(!session.user||session.user.must_change))return <Access session={session} onReady={ready}/>;
   if(!state)return <div className="startup"><Brand className="startup-logo"/>{error?<><EmptyArt/><p role="alert">{error}</p><Button onClick={()=>location.reload()}>Tentar novamente</Button></>:<Loading/>}</div>;
   const manager=state.user?.role==='manager';
+  // Estado vem do servidor, que sempre inicia desligado; só o gerente liga em Integrações.
+  const aiOn=Boolean((state as State&{commercial?:{connections?:{automation?:{enabled?:boolean}}}}).commercial?.connections?.automation?.enabled);
   const lead=state.leads.find(l=>l.id===selected);
   function navigate(next:Screen){
     if(!manager&&['settings','team','cadences','blocked','approvals'].includes(next))return;
@@ -96,7 +97,7 @@ export default function App(){
         <Button variant="icon" title="Sair" disabled={busy} onClick={async()=>{try{await api('/api/auth/logout',{});setState(null);setSelected(null);setSession(await connect());}catch(e){notify(e instanceof Error?e.message:'Falha ao sair.',true);}}}><LogOut size={16}/></Button>
       </div></div>
     </aside>
-    <div className="main-shell"><header className="topbar"><div className="breadcrumbs"><Button variant="icon menu-toggle" title="Abrir menu" onClick={()=>setSidebar(true)}><Menu size={20}/></Button><b>{title}</b></div><Button variant="icon" title="Atualizar dados" disabled={busy} onClick={()=>void load().catch(e=>notify(e.message,true))}><RefreshCw size={16}/></Button></header>
+    <div className="main-shell"><header className="topbar"><div className="breadcrumbs"><Button variant="icon menu-toggle" title="Abrir menu" onClick={()=>setSidebar(true)}><Menu size={20}/></Button><b>{title}</b>{manager&&<span role="status" className={'status '+(aiOn?'green':'neutral')}>{aiOn?'IA automática ligada':'IA automática desligada'}</span>}</div><Button variant="icon" title="Atualizar dados" disabled={busy} onClick={()=>void load().catch(e=>notify(e.message,true))}><RefreshCw size={16}/></Button></header>
       <main key={page} className={page==='settings'?'narrow':undefined}>
         {page==='dashboard'&&<Overview state={state} open={open} navigate={legacyNavigate} newContact={newContact}/>}
         {page==='growth'&&<Growth state={state} act={act} busy={busy}/>}

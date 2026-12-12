@@ -190,3 +190,10 @@ it('ficha do contato mostra o que a Luiza registrou na conversa',async()=>{
  expect(panel.getByText('Pouca indicação')).toBeTruthy();
  expect(panel.getByText(/lead frio/)).toBeTruthy();
 });
+it('não desliga a IA ao abrir e mostra o estado dela no topo',async()=>{
+ const {data,calls}=setup();
+ (data as unknown as {commercial:unknown}).commercial={connections:{automation:{enabled:true}}};
+ render(<App/>);await screen.findByRole('heading',{name:'Visão geral'});
+ expect(calls.some(c=>c.action==='gf_automation')).toBe(false);
+ expect(screen.getByText('IA automática ligada')).toBeTruthy();
+});
