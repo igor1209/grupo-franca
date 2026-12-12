@@ -686,7 +686,7 @@ export function Management({ state, act: run, busy }: Props) {
                 </tr>
               </thead>
               <tbody>
-                {distributionRows                  .map((l) => (
+                {distributionRows.slice(0, 200).map((l) => (
                     <tr key={l.id}>
                       <td><input type="checkbox" aria-label={'Selecionar '+(l.name||l.company)} checked={selectedVisible.includes(l.id)} disabled={busy||(!selectedVisible.includes(l.id)&&selectedVisible.length>=500)} onChange={e=>setSelectedIds(e.target.checked?[...selectedVisible,l.id]:selectedVisible.filter(id=>id!==l.id))}/></td>
                       <td>
@@ -752,12 +752,16 @@ export function Management({ state, act: run, busy }: Props) {
               </tbody>
             </table>
           </div>
+          {/* Só 200 linhas na tela: cada uma tem um select, e milhares travam o navegador. */}
+          {distributionRows.length > 200 && <p>Mostrando 200 de {distributionRows.length}. Refine a busca.</p>}
           <small>Selecione até 500 contatos por lote. Atribuições alteram a carteira de acesso do vendedor.</small>
-          {!state.leads.length && (
+          {!state.leads.length ? (
             <Empty
               title="Nenhum contato"
               description="Cadastre ou importe os primeiros contatos."
             />
+          ) : !distributionRows.length && (
+            <Empty title="Nenhum contato encontrado" description="Mude a busca para ver outros contatos." />
           )}
         </section>
       )}

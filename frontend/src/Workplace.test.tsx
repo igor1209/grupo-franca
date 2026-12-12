@@ -305,3 +305,14 @@ it("Equipe não recarrega o relatório a cada atualização automática da tela,
   fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
 });
+it("distribuição mostra até 200 contatos e avisa quando a busca não encontra nada", async () => {
+  const state = fixture();
+  state.leads = Array.from({ length: 250 }, (_, i) => ({ ...state.leads[0], id: 100 + i, name: "Contato " + i }));
+  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ rows: [], audit: [] }) })));
+  render(<Management state={state} act={vi.fn()} busy={false} />);
+  fireEvent.click(screen.getByRole("button", { name: "Distribuição" }));
+  expect(screen.getAllByRole("checkbox", { name: /^Selecionar Contato/ }).length).toBe(200);
+  expect(screen.getByText("Mostrando 200 de 250. Refine a busca.")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Buscar para distribuir"), { target: { value: "zzz" } });
+  expect(screen.getByText("Nenhum contato encontrado")).toBeTruthy();
+});
