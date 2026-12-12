@@ -51,6 +51,11 @@ class TeamAPITests(unittest.TestCase):
         self.assertEqual(self.state(self.manager)['config']['provider'],'França IA')
         guest.close()
 
+    def test_action_does_not_reveal_whether_a_foreign_lead_exists(self):
+        other=self.post(self.ana,{'action':'notes','id':self.lb,'notes':'x','followup':''})
+        missing=self.post(self.ana,{'action':'notes','id':999999,'notes':'x','followup':''})
+        self.assertEqual((other.status_code,other.json()),(missing.status_code,missing.json()))
+
     def test_portfolios_are_filtered_and_cannot_be_read_directly(self):
         self.assertEqual([l['id'] for l in self.state(self.ana)['leads']],[self.la])
         self.assertEqual(self.state(self.ana)['team']['stages'][str(self.la)],'new')
