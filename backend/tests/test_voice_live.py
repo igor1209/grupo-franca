@@ -104,6 +104,16 @@ class RouteTests(unittest.TestCase):
         self.assertIn("Limite diário", limited.json()["error"])
         self.assertEqual(len(self.seen), 2)
 
+    def test_locked_database_is_503_json_and_stop_accepts_bad_json(self):
+        with patch.object(live, "snapshot", side_effect=live.sqlite3.OperationalError("database is locked")):
+            busy = self.post()
+            stopped = self.client.post("/api/voice-live/stop", content=b"{", headers={**ORIGIN, "content-type": "application/json"})
+        self.assertEqual(busy.status_code, 503)
+        self.assertIn("error", busy.json())
+        self.assertEqual(stopped.status_code, 503)
+        bad = self.client.post("/api/voice-live/stop", content=b"{", headers={**ORIGIN, "content-type": "application/json"})
+        self.assertEqual(bad.status_code, 200)
+
     def test_missing_key_invalid_offer_and_provider_failure(self):
         self.env = {}
         self.assertEqual(self.post().status_code, 400)
