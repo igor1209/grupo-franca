@@ -62,6 +62,19 @@ class TeamAPITests(unittest.TestCase):
         finally: store.db.close()
         self.assertIn('Meu',[m['subject'] for m in self.state(self.ana)['commercial']['mail']])
 
+    def test_session_lookup_runs_off_the_event_loop(self):
+        import asyncio
+        from backend.team import TeamStore
+        real=TeamStore.current_user
+        seen=[]
+        def check(store,*args,**kwargs):
+            try: asyncio.get_running_loop(); seen.append('loop')
+            except RuntimeError: seen.append('thread')
+            return real(store,*args,**kwargs)
+        with patch.object(TeamStore,'current_user',check):
+            self.state(self.ana)
+        self.assertEqual(set(seen),{'thread'})
+
     def test_seller_sees_only_whether_automatic_ai_is_on(self):
         connections=self.state(self.ana)['commercial']['connections']
         self.assertEqual(connections['automation'],{'enabled':False})

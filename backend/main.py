@@ -12,6 +12,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 
+from starlette.concurrency import run_in_threadpool
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
@@ -107,17 +108,18 @@ async def local_session(request: Request, call_next):
             if not 0 < size <= MAX_JSON_BYTES:
                 return JSONResponse({'error':'Solicitação muito grande ou inválida.'},413)
         if request.url.path != '/api/session' and not request.url.path.startswith('/api/auth/'):
-            store = WorkspaceStore(DB)
-            try:
-                user = store.current_user(request.cookies.get('gf_session',''),
-                                          touch=request.headers.get('x-sdr-background')!='1')
-                if not user:
-                    return JSONResponse({'error':'Entre na sua conta para continuar.'},401)
-                if user['must_change']:
-                    return JSONResponse({'error':'Altere sua senha antes de continuar.'},403)
-                request.state.user = user
-            finally:
-                store.db.close()
+            def lookup(cookie, touch):
+                store = WorkspaceStore(DB)
+                try: return store.current_user(cookie, touch=touch)
+                finally: store.db.close()
+            # Abrir o banco cifrado bloqueia: fora do laço de eventos, senão cada requisição trava as outras.
+            user = await run_in_threadpool(lookup, request.cookies.get('gf_session',''),
+                                           request.headers.get('x-sdr-background')!='1')
+            if not user:
+                return JSONResponse({'error':'Entre na sua conta para continuar.'},401)
+            if user['must_change']:
+                return JSONResponse({'error':'Altere sua senha antes de continuar.'},403)
+            request.state.user = user
     response = await call_next(request)
     if request.url.path == '/oauth/google/callback':
         request.scope['query_string'] = b''
