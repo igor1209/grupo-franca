@@ -124,6 +124,13 @@ def _user_blocked(store, uid):
     return bool(row and row['count'] >= USER_FAILURES and row['until'] > time.time())
 
 
+def _count_failure(store, uid):
+    with store.db:
+        store.db.execute('''INSERT INTO team_auth_attempts VALUES (?,1,?) ON CONFLICT(key) DO UPDATE
+            SET count=CASE WHEN until<? THEN 1 ELSE count+1 END, until=excluded.until''',
+            (_failure_key(uid),time.time()+USER_LOCK_SECONDS,time.time()))
+
+
 def complete(store, token, code, enrollment=False):
     row = pending(store, token)
     uid = row['user_id']
@@ -149,9 +156,7 @@ def complete(store, token, code, enrollment=False):
     if step is None and recovery is None:
         with store.db:
             store.db.execute('UPDATE team_mfa_challenges SET attempts=attempts+1 WHERE token=?',(row['token'],))
-            store.db.execute('''INSERT INTO team_auth_attempts VALUES (?,1,?) ON CONFLICT(key) DO UPDATE
-                SET count=CASE WHEN until<? THEN 1 ELSE count+1 END, until=excluded.until''',
-                (_failure_key(uid),time.time()+USER_LOCK_SECONDS,time.time()))
+        _count_failure(store, uid)
         raise ValueError('Código inválido ou já utilizado.')
     codes=[]
     with store.db:
@@ -179,12 +184,17 @@ def reset(store, uid, password, code):
     from .team import verify_password
     row = store.db.execute('SELECT password FROM team_users WHERE id=? AND active=1', (uid,)).fetchone()
     mfa = store.db.execute('SELECT * FROM team_mfa WHERE user_id=? AND enabled=1',(uid,)).fetchone()
+    # Mesma trava do login por código: sem ela, quem tem a senha chutaria códigos à vontade.
+    if _user_blocked(store, uid):
+        raise ValueError('Muitas tentativas de código. Aguarde 15 minutos.')
     if not row or not mfa or not verify_password(password,row['password']):
+        _count_failure(store, uid)
         raise ValueError('Reautenticação inválida.')
     step = _totp_step(open_secret(uid,mfa['secret']),code,mfa['last_step'])
     recovery = _recovery_hash(uid,code) if step is None and isinstance(code,str) and 12 <= len(code) <= 64 else None
     if step is None and (not recovery or not store.db.execute(
             'SELECT 1 FROM team_mfa_recovery WHERE user_id=? AND code_hash=?',(uid,recovery)).fetchone()):
+        _count_failure(store, uid)
         raise ValueError('Código inválido ou já utilizado.')
     with store.db:
         if recovery:
