@@ -139,6 +139,7 @@ export function Cadences({
                       <Plus size={15} />
                       Adicionar contato
                     </Button>
+                    {!available.length && <small className="disabled-reason">Todos os contatos livres já estão em uma cadência.</small>}
                   </div>
                 </article>
               );
@@ -169,7 +170,10 @@ export function Cadences({
                   (c) => c.id === r.cadence_id,
                 )!,
                 list: Step[] = JSON.parse(c.steps),
-                s = list[r.step];
+                s = list[r.step],
+                // Motivo visível: botão desativado sem explicação parece defeito.
+                why = l.blocked ? "Contato em Não contatar." : l.paused ? "Contato pausado."
+                  : s.kind === "wait" && r.due > state.now ? `Disponível a partir de ${date(r.due)}.` : "";
               return (
                 <article className="card run-card" key={r.id}>
                   <div className="person">
@@ -202,16 +206,13 @@ export function Cadences({
                   <div className="row-actions wrap">
                     <Button
                       variant="primary"
-                      disabled={
-                        busy ||
-                        Boolean(l.paused || l.blocked) ||
-                        (s.kind === "wait" && r.due > state.now)
-                      }
+                      disabled={busy || Boolean(why)}
                       onClick={() => act({ action: "cadence_next", id: l.id })}
                     >
                       <Check size={15} />
                       Concluir etapa
                     </Button>
+                    {why && <small className="disabled-reason">{why}</small>}
                     <Button onClick={() => open(l.id)}>
                       Conversa
                       <ArrowUpRight size={14} />
