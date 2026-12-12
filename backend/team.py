@@ -42,6 +42,10 @@ class AccessError(Exception):
     pass
 
 
+class Throttled(AccessError):
+    """Muitas tentativas: a rota responde 429 com Retry-After."""
+
+
 # Cada hash usa 32 MiB (Argon2id) ou 32 MiB (scrypt): sem teto, logins simultâneos esgotam a memória.
 HASHING_SLOTS = 4
 HASHING = threading.BoundedSemaphore(HASHING_SLOTS)
@@ -262,11 +266,14 @@ class TeamStore(GrowthStore):
 
     def login(self, username, password, remote):
         username = str(username).strip().lower()[:100]
-        keys = ['ip:'+remote, 'account:'+username]
-        for key in keys:
+        # Trava o par conta+IP (8 erros) e o IP (30 erros, vários usuários). Não trava a conta sozinha:
+        # senão qualquer pessoa da rede bloquearia o gerente errando a senha dele.
+        limits = {'pair:'+remote+'|'+username: 8, 'ip:'+remote: 30}
+        keys = list(limits)
+        for key, limit in limits.items():
             row = self.db.execute('SELECT * FROM team_auth_attempts WHERE key=?', (key,)).fetchone()
-            if row and row['count'] >= 8 and row['until'] > time.time():
-                raise AccessError('Muitas tentativas. Aguarde 15 minutos.')
+            if row and row['count'] >= limit and row['until'] > time.time():
+                raise Throttled('Muitas tentativas. Aguarde 15 minutos.')
         row = self.db.execute('SELECT * FROM team_users WHERE username=?', (username,)).fetchone()
         # Sempre calcula um hash: responder rápido para usuário inexistente revelaria quem existe.
         valid = verify_password(password, row['password'] if row else _dummy_hash())
@@ -278,7 +285,8 @@ class TeamStore(GrowthStore):
                         (key,time.time()+900,time.time()))
             raise AccessError('Usuário ou senha inválidos.')
         with self.db:
-            for key in keys: self.db.execute('DELETE FROM team_auth_attempts WHERE key=?',(key,))
+            # Só zera o par: entrar na própria conta não pode zerar o contador do IP (tentativas em outras contas).
+            self.db.execute('DELETE FROM team_auth_attempts WHERE key=?',(keys[0],))
             if PasswordHasher is not None and (not row['password'].startswith('$argon2id$') or ARGON2.check_needs_rehash(row['password'])):
                 self.db.execute('UPDATE team_users SET password=? WHERE id=?',
                                 (password_hash(password), row['id']))
