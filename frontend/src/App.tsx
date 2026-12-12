@@ -51,9 +51,9 @@ export default function App(){
     load(true).then(()=>setOffline({fails:0,since:new Date()})).catch(()=>setOffline(o=>({...o,fails:o.fails+1})));},15000);return()=>clearInterval(timer);},[Boolean(state?.user),busy,load]);
   useEffect(()=>{if(!sidebar)return;const esc=(e:KeyboardEvent)=>{if(e.key==='Escape')setSidebar(false)};window.addEventListener('keydown',esc);return()=>window.removeEventListener('keydown',esc);},[sidebar]);
   useEffect(()=>{if(session&&!session.user)lock();},[session]);// saiu, encerrou a sessão ou trocou o autenticador: a nota confidencial volta a ficar trancada
-  const act:Action=async data=>{
+  const act:Action=async(data,ok)=>{
     setBusy(true);
-    try{const result=await api<Record<string,unknown>>('/api/action',data);await load();return result;}
+    try{const result=await api<Record<string,unknown>>('/api/action',data);await load();if(ok)notify(ok);return result;}
     catch(e){notify(e instanceof Error?e.message:'Não foi possível concluir.',true);return null;}
     finally{setBusy(false);}
   };
