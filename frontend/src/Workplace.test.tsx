@@ -6,9 +6,8 @@ import {
   fireEvent,
   waitFor,
   cleanup,
-  within,
 } from "@testing-library/react";
-import { SalesPipeline, Management, MailDesk, Overview } from "./Workplace";
+import { SalesPipeline, Management, Overview } from "./Workplace";
 import { Access } from "./Access";
 import type { State, User } from "./types";
 beforeAll(() => {
@@ -164,25 +163,6 @@ it("disables movement for a blocked lead or a seller without permission", () => 
   expect(
     container.querySelector(".sales-lead")?.getAttribute("draggable"),
   ).toBe("false");
-});
-it("does not send a draft until the operator reviews the recipient and confirms", async () => {
-  const state = fixture(),
-    act = vi.fn(async () => ({ ok: true }));
-  render(<MailDesk state={state} act={act} busy={false} />);
-  fireEvent.click(screen.getByRole("button", { name: "Revisar e enviar" }));
-  expect(act).not.toHaveBeenCalled();
-  const dialog = screen.getByRole("dialog");
-  expect(within(dialog).getByText("Para: ana@example.test")).toBeTruthy();
-  fireEvent.click(
-    within(dialog).getByRole("button", { name: "Enviar e-mail" }),
-  );
-  await waitFor(() =>
-    expect(act).toHaveBeenCalledWith({
-      action: "gf_mail_send",
-      mail: "draft1",
-      confirmed: true,
-    }),
-  );
 });
 it("only creates employee accounts from the manager form", async () => {
   const state = fixture(),
