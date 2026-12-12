@@ -459,6 +459,18 @@ class SecurityAlertTests(unittest.TestCase):
             self.assertIsNone(recent_alerts(log, now=now))
             self.assertIsNone(recent_alerts(Path(folder)/'nao-existe.log', now=now))
 
+    def test_unchanged_log_is_not_read_again(self):
+        from datetime import datetime, timezone
+        from backend.security import recent_alerts
+        now=datetime(2026,12,10,12,tzinfo=timezone.utc)
+        with tempfile.TemporaryDirectory() as folder:
+            log=Path(folder)/'security.log'
+            log.write_text('security {"at":"2026-12-10T11:00:00+00:00","action":"login","outcome":"denied"}', encoding='utf-8')
+            first=recent_alerts(log, now=now)
+            with patch.object(Path,'read_text',side_effect=AssertionError('releu o log')):
+                self.assertEqual(recent_alerts(log, now=now),first)
+
+
 
 class LocalKeyFileTests(unittest.TestCase):
     def write(self, folder, name, text, mode=0o600):
