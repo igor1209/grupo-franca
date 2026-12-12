@@ -156,6 +156,7 @@ class GrowthStore(WorkspaceStore):
           id INTEGER PRIMARY KEY, lead_id INTEGER NOT NULL REFERENCES leads(id), kind TEXT NOT NULL,
           mode TEXT NOT NULL, acquisition TEXT NOT NULL, created TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS gf_events_date ON gf_events(created,kind,mode);
+        CREATE INDEX IF NOT EXISTS gf_events_lead ON gf_events(lead_id);
         CREATE TABLE IF NOT EXISTS gf_imports (
           id TEXT PRIMARY KEY, payload TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'preview',
           created TEXT NOT NULL, result TEXT NOT NULL DEFAULT '{}');
@@ -184,6 +185,8 @@ class GrowthStore(WorkspaceStore):
         CREATE TABLE IF NOT EXISTS gf_system (key TEXT PRIMARY KEY,value TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS gf_ready (lead_id INTEGER PRIMARY KEY REFERENCES leads(id));
         CREATE TABLE IF NOT EXISTS gf_attempts (id INTEGER PRIMARY KEY, mail_id TEXT NOT NULL REFERENCES gf_mail(id), created TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS gf_mail_lead ON gf_mail(lead_id,direction,created);
+        CREATE INDEX IF NOT EXISTS gf_attempts_date ON gf_attempts(created);
         ''')
         with self.db:
             self.db.execute('INSERT OR IGNORE INTO gf_system VALUES (?,?)', ('installation', uuid.uuid4().hex))

@@ -130,6 +130,7 @@ class Store:
         CREATE TABLE IF NOT EXISTS messages (
             id INTEGER PRIMARY KEY, lead_id INTEGER NOT NULL REFERENCES leads(id),
             role TEXT NOT NULL, text TEXT NOT NULL, created TEXT NOT NULL, provider TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS messages_lead ON messages(lead_id);
         CREATE TABLE IF NOT EXISTS meetings (
             id INTEGER PRIMARY KEY, lead_id INTEGER NOT NULL REFERENCES leads(id),
             start TEXT NOT NULL, end TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1);

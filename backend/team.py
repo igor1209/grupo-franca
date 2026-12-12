@@ -128,6 +128,8 @@ class TeamStore(GrowthStore):
           lead_id INTEGER REFERENCES leads(id), action TEXT NOT NULL,
           detail TEXT NOT NULL DEFAULT '{}', created TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS team_audit_date ON team_audit(created,actor_id);
+        CREATE INDEX IF NOT EXISTS team_audit_lead ON team_audit(lead_id,action);
+        CREATE INDEX IF NOT EXISTS team_assignments_user ON team_assignments(user_id);
         CREATE TABLE IF NOT EXISTS team_imports (
           batch TEXT PRIMARY KEY REFERENCES gf_imports(id), user_id INTEGER NOT NULL REFERENCES team_users(id));
         CREATE TABLE IF NOT EXISTS team_auth_attempts (key TEXT PRIMARY KEY, count INTEGER NOT NULL, until REAL NOT NULL);

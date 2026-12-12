@@ -288,3 +288,22 @@ class APIContractTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
+
+
+class IndexTests(unittest.TestCase):
+    def test_lead_lookups_use_indexes(self):
+        import tempfile
+        from pathlib import Path as P
+        from backend.team import TeamStore
+        with tempfile.TemporaryDirectory() as tmp:
+            store = TeamStore(P(tmp) / 'x.sqlite3')
+            try:
+                for sql in ('SELECT * FROM messages WHERE lead_id=1', 'SELECT * FROM gf_events WHERE lead_id=1',
+                            "SELECT * FROM gf_mail WHERE lead_id=1 AND direction='out'",
+                            "SELECT 1 FROM team_audit WHERE lead_id=1 AND action='x'",
+                            'SELECT lead_id FROM team_assignments WHERE user_id=1'):
+                    plan = ' '.join(str(r[-1]) for r in store.db.execute('EXPLAIN QUERY PLAN ' + sql))
+                    self.assertIn('INDEX', plan, sql)
+            finally:
+                store.db.close()
+
