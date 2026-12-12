@@ -31,7 +31,7 @@ export default function App(){
   const [selected,setSelected]=useState<number|null>(null),[form,setForm]=useState<'new'|'edit'|null>(null),[editing,setEditing]=useState<Lead|null>(null);
   const [password,setPassword]=useState(false),[passwordError,setPasswordError]=useState('');
   const [sessions,setSessions]=useState<{id:string;device:string;created:number;last_seen:number;expires:number;current:boolean}[]|null>(null);
-  const [toast,setToast]=useState<{text:string;error:boolean}|null>(null);
+  const [toast,setToast]=useState<{text:string;error:boolean}|null>(null),[expiredNotice,setExpiredNotice]=useState(false);
   const [confirmation,setConfirmation]=useState<{text:string;data:Record<string,unknown>;label?:string;done?:()=>void}|null>(null);
   const notify=useCallback((text:string,error=false)=>setToast({text,error}),[]);
   const closeToast=useCallback(()=>setToast(null),[]);
@@ -41,11 +41,15 @@ export default function App(){
     connect().then(async s=>{setSession(s);if(s.user&&!s.user.must_change){
       await load();
     }}).catch(e=>setError(e.message));
-    const expired=()=>{lock();setState(null);setSelected(null);setForm(null);setConfirmation(null);setPassword(false);connect().then(async s=>{setSession(s);if(s.user&&!s.user.must_change)await load();}).catch(e=>setError(e.message));};
+    const expired=()=>{setExpiredNotice(true);lock();setState(null);setSelected(null);setForm(null);setConfirmation(null);setPassword(false);connect().then(async s=>{setSession(s);if(s.user&&!s.user.must_change)await load();}).catch(e=>setError(e.message));};
     window.addEventListener('gf-session-expired',expired);
     return()=>window.removeEventListener('gf-session-expired',expired);
   },[load]);
-  useEffect(()=>{if(!state?.user)return;const timer=setInterval(()=>{if(!busy)void load(true).catch(()=>{});},15000);return()=>clearInterval(timer);},[Boolean(state?.user),busy,load]);
+  // Atualização automática: pausa com a aba escondida; após 2 falhas seguidas avisa que os dados podem estar velhos.
+  const [offline,setOffline]=useState<{fails:number;since:Date}>({fails:0,since:new Date()});
+  useEffect(()=>{if(!state?.user)return;const timer=setInterval(()=>{if(busy||document.hidden)return;
+    load(true).then(()=>setOffline({fails:0,since:new Date()})).catch(()=>setOffline(o=>({...o,fails:o.fails+1})));},15000);return()=>clearInterval(timer);},[Boolean(state?.user),busy,load]);
+  useEffect(()=>{if(!sidebar)return;const esc=(e:KeyboardEvent)=>{if(e.key==='Escape')setSidebar(false)};window.addEventListener('keydown',esc);return()=>window.removeEventListener('keydown',esc);},[sidebar]);
   useEffect(()=>{if(session&&!session.user)lock();},[session]);// saiu, encerrou a sessão ou trocou o autenticador: a nota confidencial volta a ficar trancada
   const act:Action=async data=>{
     setBusy(true);
@@ -54,7 +58,7 @@ export default function App(){
     finally{setBusy(false);}
   };
   const ready=(s:Session)=>{setSession(s);if(s.user&&!s.user.must_change)void load().catch(e=>setError(e.message));};
-  if(session&&(!session.user||session.user.must_change))return <Access session={session} onReady={ready}/>;
+  if(session&&(!session.user||session.user.must_change))return <>{expiredNotice&&!session.user&&<p className="session-notice" role="alert">Sua sessão expirou. Entre de novo.</p>}<Access session={session} onReady={s=>{setExpiredNotice(false);ready(s);}}/></>;
   if(!state)return <div className="startup"><Brand className="startup-logo"/>{error?<><EmptyArt/><p role="alert">{error}</p><Button onClick={()=>location.reload()}>Tentar novamente</Button></>:<Loading/>}</div>;
   const manager=state.user?.role==='manager';
   // Estado vem do servidor, que sempre inicia desligado; só o gerente liga em Integrações.
@@ -74,18 +78,20 @@ export default function App(){
   const activeHistory=['history_calls','history_cadences','returns'].includes(page);
   const activeSettings=['settings','cadences','blocked'].includes(page);
   const title=menu.find(([key])=>key===page)?.[1]||titles[page]||'Grupo França';
+  document.title=title+' · Grupo França';
   return <div className={"app-shell"+(lead?" has-panel":"")}>
+    <a className="skip-link" href="#conteudo">Pular para o conteúdo</a>
     {sidebar&&<button className="sidebar-scrim" aria-label="Fechar menu" onClick={()=>setSidebar(false)}/>}
     <aside className={'sidebar '+(sidebar?'mobile-open':'')}>
       <div className="brand"><Brand className="sidebar-logo"/></div>
       <nav aria-label="Menu principal">
         <span className="nav-label">Workspace</span>
-        {menu.map(([key,label,Icon])=><button key={key} disabled={busy} className={page===key?'active':''} onClick={()=>navigate(key)}><Icon size={18} strokeWidth={1.65}/><span>{label}</span></button>)}
+        {menu.map(([key,label,Icon])=><button key={key} disabled={busy} className={page===key?'active':''} aria-current={page===key?'page':undefined} onClick={()=>navigate(key)}><Icon size={18} strokeWidth={1.65}/><span>{label}</span></button>)}
         <div className="nav-group"><button className={activeHistory?'group-selected':''} aria-expanded={historyOpen} aria-controls="history-menu" onClick={()=>setHistoryOpen(v=>!v)}><History size={18}/><span>Histórico</span><ChevronDown size={14} className={historyOpen?'chevron-open':''}/></button>
-          {historyOpen&&<div className="nav-submenu" id="history-menu">{([['history_calls','Ligações individuais'],['history_cadences','Cadências'],['returns','Retornos']] as const).map(([key,label])=><button key={key} disabled={busy} className={page===key?'active':''} onClick={()=>navigate(key)}>{label}</button>)}</div>}
+          {historyOpen&&<div className="nav-submenu" id="history-menu">{([['history_calls','Ligações individuais'],['history_cadences','Cadências'],['returns','Retornos']] as const).map(([key,label])=><button key={key} disabled={busy} className={page===key?'active':''} aria-current={page===key?'page':undefined} onClick={()=>navigate(key)}>{label}</button>)}</div>}
         </div>
         {manager&&<div className="nav-group"><button className={activeSettings?'group-selected':''} aria-expanded={settingsOpen} aria-controls="settings-menu" onClick={()=>setSettingsOpen(v=>!v)}><Bot size={18}/><span>Configuração</span><ChevronDown size={14} className={settingsOpen?'chevron-open':''}/></button>
-          {settingsOpen&&<div className="nav-submenu" id="settings-menu">{([['settings','Agentes de IA'],['cadences','Fluxo de Cadência'],['blocked','Blacklist']] as const).map(([key,label])=><button key={key} disabled={busy} className={page===key?'active':''} onClick={()=>navigate(key)}>{label}</button>)}</div>}
+          {settingsOpen&&<div className="nav-submenu" id="settings-menu">{([['settings','Agentes de IA'],['cadences','Fluxo de Cadência'],['blocked','Blacklist']] as const).map(([key,label])=><button key={key} disabled={busy} className={page===key?'active':''} aria-current={page===key?'page':undefined} onClick={()=>navigate(key)}>{label}</button>)}</div>}
         </div>}
         {manager&&<span className="nav-label">Gestão</span>}
         {manager&&<button disabled={busy} className={page==='team'?'active':''} onClick={()=>navigate('team')}><BarChart3 size={18}/><span>Equipe</span></button>}
@@ -97,8 +103,8 @@ export default function App(){
         <Button variant="icon" title="Sair" disabled={busy} onClick={async()=>{try{await api('/api/auth/logout',{});setState(null);setSelected(null);setSession(await connect());}catch(e){notify(e instanceof Error?e.message:'Falha ao sair.',true);}}}><LogOut size={16}/></Button>
       </div></div>
     </aside>
-    <div className="main-shell"><header className="topbar"><div className="breadcrumbs"><Button variant="icon menu-toggle" title="Abrir menu" onClick={()=>setSidebar(true)}><Menu size={20}/></Button><b>{title}</b>{manager&&<span role="status" className={'status '+(aiOn?'green':'neutral')}>{aiOn?'IA automática ligada':'IA automática desligada'}</span>}</div><Button variant="icon" title="Atualizar dados" disabled={busy} onClick={()=>void load().catch(e=>notify(e.message,true))}><RefreshCw size={16}/></Button></header>
-      <main key={page} className={page==='settings'?'narrow':undefined}>
+    <div className="main-shell"><header className="topbar"><div className="breadcrumbs"><Button variant="icon menu-toggle" title="Abrir menu" aria-expanded={sidebar} onClick={()=>setSidebar(v=>!v)}><Menu size={20}/></Button><b>{title}</b>{offline.fails>=2&&<span role="status" className="status amber">Sem conexão · dados de {offline.since.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</span>}{manager&&<span role="status" className={'status '+(aiOn?'green':'neutral')}>{aiOn?'IA automática ligada':'IA automática desligada'}</span>}</div><Button variant="icon" title="Atualizar dados" disabled={busy} onClick={()=>void load().catch(e=>notify(e.message,true))}><RefreshCw size={16}/></Button></header>
+      <main id="conteudo" tabIndex={-1} key={page} className={page==='settings'?'narrow':undefined}>
         {page==='dashboard'&&<Overview state={state} open={open} navigate={legacyNavigate} newContact={newContact}/>}
         {page==='growth'&&<Growth state={state} act={act} busy={busy}/>}
         {page==='pipeline'&&<SalesPipeline state={state} act={act} busy={busy} open={open} newContact={newContact}/>}
