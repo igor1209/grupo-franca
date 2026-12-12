@@ -140,9 +140,17 @@ export function ContactForm({
   notify?: (text: string, error?: boolean) => void;
 }) {
   const info = lead ? profile(state, lead.id) : {};
+  const [missing, setMissing] = useState(false);
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = Object.fromEntries(new FormData(event.currentTarget));
+    // Mesma regra do servidor, dita aqui antes de enviar.
+    if (!String(values.name ?? "").trim() && !String(values.company ?? "").trim()) {
+      setMissing(true);
+      (event.currentTarget.elements.namedItem("name") as HTMLInputElement | null)?.focus();
+      return;
+    }
+    setMissing(false);
     const result = await act({ action: "gf_profile", id: lead?.id, ...values });
     if (result) {
       if (lead) close();
@@ -158,6 +166,7 @@ export function ContactForm({
       busy={busy}
     >
       <form onSubmit={save}>
+        {missing && <p role="alert" className="gf-error">Informe o nome ou a empresa.</p>}
         <div className="form-grid">
           <label>
             Nome
@@ -175,6 +184,8 @@ export function ContactForm({
             Telefone / contato
             <input
               name="contact"
+              inputMode="tel"
+              autoComplete="tel"
               maxLength={160}
               defaultValue={lead?.contact}
             />

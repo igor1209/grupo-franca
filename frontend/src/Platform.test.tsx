@@ -296,3 +296,11 @@ it("origem aparece em português, mas grava o mesmo valor", () => {
   expect([...select.options].map((o) => o.textContent)).toEqual(["Todas as origens", "Contato recebido", "Prospecção ativa"]);
   expect([...select.options].map((o) => o.value)).toEqual(["", "Inbound", "Outbound"]);
 });
+it("não envia contato sem nome nem empresa e o telefone abre teclado numérico", async () => {
+  const act = vi.fn(async () => ({ id: 7 }));
+  render(<ContactForm state={fixture()} lead={null} busy={false} act={act} close={vi.fn()} created={vi.fn()} />);
+  expect(document.querySelector("input[name=contact]")!.getAttribute("inputmode")).toBe("tel");
+  fireEvent.click(screen.getByRole("button", { name: "Salvar contato" }));
+  expect((await screen.findByRole("alert")).textContent).toBe("Informe o nome ou a empresa.");
+  expect(act).not.toHaveBeenCalled();
+});
