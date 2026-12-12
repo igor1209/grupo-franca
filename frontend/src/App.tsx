@@ -52,6 +52,9 @@ export default function App(){
     load(true).then(()=>setOffline({fails:0,since:new Date()})).catch(()=>setOffline(o=>({...o,fails:o.fails+1})));},15000);return()=>clearInterval(timer);},[Boolean(state?.user),busy,load]);
   useEffect(()=>{if(!sidebar)return;const esc=(e:KeyboardEvent)=>{if(e.key==='Escape')setSidebar(false)};window.addEventListener('keydown',esc);return()=>window.removeEventListener('keydown',esc);},[sidebar]);
   useEffect(()=>{if(session&&!session.user)lock();},[session]);// saiu, encerrou a sessão ou trocou o autenticador: a nota confidencial volta a ficar trancada
+  // Até 1180 px a ficha fica por cima da tela: o fundo fica inerte para o teclado não ir parar atrás dela.
+  const [narrow,setNarrow]=useState(()=>window.matchMedia?.('(max-width: 1180px)').matches??false);
+  useEffect(()=>{const media=window.matchMedia?.('(max-width: 1180px)');if(!media)return;const change=()=>setNarrow(media.matches);media.addEventListener('change',change);return()=>media.removeEventListener('change',change);},[]);
   const act:Action=async(data,ok)=>{
     setBusy(true);
     try{const result=await api<Record<string,unknown>>('/api/action',data);await load();if(ok)notify(ok);return result;}
@@ -106,7 +109,7 @@ export default function App(){
         <Button variant="icon" title="Sair" disabled={busy} onClick={async()=>{try{await api('/api/auth/logout',{});setState(null);setSelected(null);setSession(await connect());}catch(e){notify(e instanceof Error?e.message:'Falha ao sair.',true);}}}><LogOut size={16}/></Button>
       </div></div>
     </aside>
-    <div className="main-shell"><header className="topbar"><div className="breadcrumbs"><Button variant="icon menu-toggle" title="Abrir menu" aria-expanded={sidebar} onClick={()=>setSidebar(v=>!v)}><Menu size={20}/></Button><b>{title}</b>{offline.fails>=2&&<span role="status" className="status amber">Sem conexão · dados de {offline.since.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</span>}{<span role="status" className={'status '+(aiOn?'green':'neutral')}>{aiOn?'IA automática ligada':'IA automática desligada'}</span>}</div><Button variant="icon" title="Atualizar dados" disabled={busy} onClick={()=>void load().catch(e=>notify(e.message,true))}><RefreshCw size={16}/></Button></header>
+    <div className="main-shell" inert={Boolean(lead)&&narrow}><header className="topbar"><div className="breadcrumbs"><Button variant="icon menu-toggle" title="Abrir menu" aria-expanded={sidebar} onClick={()=>setSidebar(v=>!v)}><Menu size={20}/></Button><b>{title}</b>{offline.fails>=2&&<span role="status" className="status amber">Sem conexão · dados de {offline.since.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</span>}{<span role="status" className={'status '+(aiOn?'green':'neutral')}>{aiOn?'IA automática ligada':'IA automática desligada'}</span>}</div><Button variant="icon" title="Atualizar dados" disabled={busy} onClick={()=>void load().catch(e=>notify(e.message,true))}><RefreshCw size={16}/></Button></header>
       <main id="conteudo" tabIndex={-1} key={page} className={page==='settings'?'narrow':undefined}>
         {page==='dashboard'&&<Overview state={state} open={open} navigate={legacyNavigate} newContact={newContact}/>}
         {page==='growth'&&<Growth state={state} act={act} busy={busy}/>}

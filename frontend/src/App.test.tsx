@@ -246,3 +246,13 @@ it('ficha do contato recebe o foco ao abrir',async()=>{
  const panel=await screen.findByRole('complementary',{name:'Ficha do contato'});
  await waitFor(()=>expect(panel.contains(document.activeElement)).toBe(true));
 });
+it('em telas até 1180 px a ficha fica por cima e o fundo fica inerte',async()=>{
+ vi.stubGlobal('matchMedia',(q:string)=>({matches:q==='(max-width: 1180px)',media:q,addEventListener(){},removeEventListener(){}}));
+ setup();render(<App/>);await screen.findByRole('heading',{name:'Visão geral'});
+ await userEvent.click(screen.getByRole('button',{name:'Novo contato'}));
+ await userEvent.type(screen.getByLabelText('Nome',{exact:true}),'Ana');
+ await userEvent.type(screen.getByLabelText('Telefone / contato'),'11987654321');
+ await userEvent.click(screen.getByRole('button',{name:'Salvar contato'}));
+ await screen.findByRole('heading',{name:'Ana'});
+ expect(document.querySelector('.main-shell')?.hasAttribute('inert')).toBe(true);
+});
