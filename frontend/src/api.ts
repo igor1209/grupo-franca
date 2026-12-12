@@ -1,4 +1,6 @@
 let token = "";
+// Última resposta de cada GET com ETag: com 304 o servidor não manda corpo e reaproveitamos esta.
+const cached = new Map<string, { tag: string; result: Record<string, unknown> }>();
 // background: atualização automática da tela; o servidor não conta como uso (a sessão expira por inatividade).
 export async function api<T>(path: string, data?: unknown, background = false): Promise<T> {
   let response: Response;
@@ -8,7 +10,8 @@ export async function api<T>(path: string, data?: unknown, background = false): 
     try {
       response = await fetch(path, {
         method: data ? "POST" : "GET",
-        headers: { "Content-Type": "application/json", "X-SDR-Token": token, ...(background ? { "X-SDR-Background": "1" } : {}) },
+        headers: { "Content-Type": "application/json", "X-SDR-Token": token, ...(background ? { "X-SDR-Background": "1" } : {}),
+                   ...(!data && cached.has(path) ? { "If-None-Match": cached.get(path)!.tag } : {}) },
         body: data ? JSON.stringify(data) : undefined,
       });
     } catch {
@@ -16,6 +19,10 @@ export async function api<T>(path: string, data?: unknown, background = false): 
     }
     if (response.status !== 503 || attempt >= 3) break;
     await new Promise((resolve) => setTimeout(resolve, 300));
+  }
+  if (response.status === 304 && cached.has(path)) {
+    const now = response.headers?.get("X-SDR-Now");
+    return { ...cached.get(path)!.result, ...(now ? { now } : {}) } as T;
   }
   let result;
   try {
@@ -33,6 +40,8 @@ export async function api<T>(path: string, data?: unknown, background = false): 
         result.detail?.[0]?.msg ||
         "Não foi possível concluir a operação.",
     );
+  const tag = !data && response.headers?.get("ETag");
+  if (tag) cached.set(path, { tag, result });
   return result;
 }
 /** Aviso ao fechar a aba: keepalive deixa a requisição sair mesmo com a página indo embora. */
