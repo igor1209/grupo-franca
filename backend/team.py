@@ -46,6 +46,10 @@ class Throttled(AccessError):
     """Muitas tentativas: a rota responde 429 com Retry-After."""
 
 
+class Saturated(AccessError):
+    """Servidor ocupado calculando senhas: a rota responde 503 com Retry-After."""
+
+
 # Cada hash usa 32 MiB (Argon2id) ou 32 MiB (scrypt): sem teto, logins simultâneos esgotam a memória.
 HASHING_SLOTS = 4
 HASHING = threading.BoundedSemaphore(HASHING_SLOTS)
@@ -55,7 +59,7 @@ HASH_WAIT = 5
 @contextmanager
 def _hash_slot():
     if not HASHING.acquire(timeout=HASH_WAIT):
-        raise AccessError('Muitas entradas ao mesmo tempo. Tente de novo em instantes.')
+        raise Saturated('Muitas entradas ao mesmo tempo. Tente de novo em instantes.')
     try:
         yield
     finally:

@@ -21,7 +21,7 @@ from urllib.parse import urlsplit
 
 from .core import PHASES, now
 from .commercial import GrowthService as CommercialService
-from .team import TeamStore as WorkspaceStore, AccessError, Throttled, authorize, scoped_state, password_hash, verify_password
+from .team import TeamStore as WorkspaceStore, AccessError, Throttled, Saturated, authorize, scoped_state, password_hash, verify_password
 from .commercial import RUNTIME
 from . import whatsapp, google_accounts, calendar_view, agents, agent_api
 from .voice.api import install as install_voice_api
@@ -89,8 +89,16 @@ async def lifespan(app):
         restore_worker.join(timeout=1)
         wa_bridge.stop()
 
+from fastapi.exceptions import RequestValidationError
+
+
+async def invalid_request(request, exc):
+    return JSONResponse({'error':'Parâmetros inválidos.'},422)
+
+
 app = FastAPI(title='Grupo França Comercial', version='1.8.1', lifespan=lifespan,
-              docs_url=None, redoc_url=None, openapi_url=None)
+              docs_url=None, redoc_url=None, openapi_url=None,
+              exception_handlers={RequestValidationError: invalid_request})
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=['127.0.0.1', 'localhost', '[::1]'] + ([urlsplit(PUBLIC_ORIGIN).hostname] if PUBLIC_ORIGIN else []))
 
 @app.middleware('http')
@@ -291,6 +299,8 @@ def authentication(operation: str, data: dict, request: Request):
     except Throttled as exc:
         security_event(operation,'denied',request)
         return JSONResponse({'error':str(exc)},429,headers={'Retry-After':'900'})
+    except Saturated as exc:
+        return JSONResponse({'error':str(exc)},503,headers={'Retry-After':'5'})
     except AccessError as exc:
         security_event(operation,'denied',request)
         return JSONResponse({'error':str(exc)},401)
@@ -473,6 +483,10 @@ def action(data: dict, request: Request):
         return JSONResponse({'error':str(exc)},403)
     except sqlite3.IntegrityError:
         return JSONResponse({'error':'Cadastro duplicado ou operação em conflito.'},409)
+    except sqlite3.OperationalError as exc:
+        if 'locked' in str(exc) or 'busy' in str(exc):
+            return JSONResponse(BUSY,503,headers={'Retry-After':'2'})
+        return JSONResponse({'error':'Não foi possível concluir a operação.'},400)
     except (ValueError,KeyError,TypeError,sqlite3.Error) as exc:
         return JSONResponse({'error':str(exc) if isinstance(exc,ValueError) else 'Não foi possível concluir a operação.'},400)
     except (OSError,imaplib.IMAP4.error,http.client.HTTPException):
