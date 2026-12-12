@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import {it,expect,vi,afterEach} from 'vitest';
+import {it,expect,vi,afterEach,beforeAll} from 'vitest';
 import {render,screen,fireEvent,waitFor,cleanup} from '@testing-library/react';
 import {CalendarConnection} from './CalendarConnection';
 import {Agenda} from './Platform';
 import type {State} from './types';
 afterEach(cleanup);
+beforeAll(()=>{HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','')};HTMLDialogElement.prototype.close=function(){this.removeAttribute('open')}});
 function fixture(role:'manager'|'seller'='manager',permissions:string[]=[]):State{
  return {user:{id:1,role,name:'Gerente Teste',permissions},leads:[{id:1,name:'Ana',company:'Empresa',blocked:0}],meetings:[{id:1,lead_id:1,start:'2030-11-04T10:00:00',end:'2030-11-04T10:30:00',name:'Ana',company:'Empresa'}],workspace:{},now:'2030-11-01T09:00:00',commercial:{profiles:{},calendar:[],connections:{configured:{google:false},google_app_ready:true,values:{},checked:{}}}} as unknown as State;
 }
@@ -34,4 +35,16 @@ it('seller without booking permission cannot reschedule, cancel or connect',()=>
  expect(screen.getByText('Seu perfil não tem permissão para acessar a agenda. Solicite ao gerente.')).toBeTruthy();
  expect(screen.queryByRole('button',{name:'Criar reunião'})).toBeNull();
  expect(screen.queryByRole('button',{name:'Conectar Google Agenda'})).toBeNull();
+});
+it('desconectar usa o diálogo de confirmação padrão',async()=>{
+ const state=fixture('seller',['book']) as unknown as {commercial:{connections:{configured:{google:boolean}}}};
+ state.commercial.connections.configured.google=true;
+ const act=vi.fn(async()=>({ok:true}));
+ render(<CalendarConnection state={state as unknown as State} act={act} busy={false}/>);
+ fireEvent.click(screen.getByRole('button',{name:'Desconectar agenda'}));
+ const dialog=await screen.findByRole('dialog');
+ expect(dialog.textContent).toContain('As reservas e os eventos existentes serão mantidos');
+ fireEvent.click(screen.getByRole('button',{name:'Voltar'}));
+ await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull());
+ expect(act).not.toHaveBeenCalled();
 });
