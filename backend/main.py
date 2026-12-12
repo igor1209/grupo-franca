@@ -306,6 +306,8 @@ def state(request: Request):
         result.update(config=store.config(),phases=PHASES,now=now().isoformat(),
                       key_ready=bool(service.key or os.getenv('OPENAI_API_KEY')) if request.state.user['role']=='manager' else False)
         if request.state.user['role']=='manager': result['security_alerts']=recent_alerts()
+        from .voice.config import TELEPHONY_HOLD
+        result['telephony_hold']=TELEPHONY_HOLD  # painel esconde discador e discagem enquanto a telefonia está desligada
         return result
     finally: store.db.close()
 

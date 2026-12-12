@@ -51,6 +51,9 @@ class TeamAPITests(unittest.TestCase):
         self.assertEqual(self.state(self.manager)['config']['provider'],'França IA')
         guest.close()
 
+    def test_state_tells_the_panel_that_telephony_is_off(self):
+        self.assertIs(self.state(self.ana)['telephony_hold'],True)
+
     def test_action_does_not_reveal_whether_a_foreign_lead_exists(self):
         other=self.post(self.ana,{'action':'notes','id':self.lb,'notes':'x','followup':''})
         missing=self.post(self.ana,{'action':'notes','id':999999,'notes':'x','followup':''})

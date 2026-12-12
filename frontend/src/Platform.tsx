@@ -502,7 +502,7 @@ export function Contacts({
         title={blocked ? "Não contatar" : "Contatos"}
         description="Base segmentada, histórico preservado e duplicados sob controle."
       >
-        {!blocked&&can(state,'voice')&&<Button disabled={busy||!voiceIds.length} onClick={()=>setVoiceReview(true)}>Adicionar à discagem ({voiceIds.length})</Button>}
+        {!blocked&&!state.telephony_hold&&can(state,'voice')&&<Button disabled={busy||!voiceIds.length} onClick={()=>setVoiceReview(true)}>Adicionar à discagem ({voiceIds.length})</Button>}
         <Button
           onClick={() =>
             csv(
