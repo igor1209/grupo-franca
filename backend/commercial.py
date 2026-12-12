@@ -309,10 +309,13 @@ class GrowthStore(WorkspaceStore):
 
     def duplicate(self, row, exclude=0):
         keys = {identity(row.get(key, '')) for key in ('contact', 'email')} - {''}
-        for lead in self.leads():
+        # Uma consulta só (antes: uma por contato), na mesma ordem de leads().
+        rows = self.db.execute("SELECT l.id,l.contact,l.company,l.name,COALESCE(p.email,'') AS email FROM leads l "
+                               "LEFT JOIN gf_profiles p ON p.lead_id=l.id ORDER BY l.updated DESC,l.id DESC")
+        for lead in rows:
             if lead['id'] == exclude:
                 continue
-            info = self.profile(lead['id'])
+            info = lead
             if keys & ({identity(lead['contact']), identity(info['email'])} - {''}):
                 return lead['id']
             if not keys and not (lead['contact'] or info['email']) and norm(row.get('company', '')) and norm(row.get('company', '')) == norm(lead['company']) and norm(row.get('name', '')) == norm(lead['name']):
