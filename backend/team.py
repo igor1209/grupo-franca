@@ -607,7 +607,7 @@ def scoped_state(store,user):
     mids={r['id'] for r in store.db.execute('SELECT id,lead_id FROM meetings') if r['lead_id'] in ids}
     commercial['calendar']=[m for m in commercial['calendar'] if m['meeting_id'] in mids]
     if user['role']!='manager':
-        commercial.update(examples=[],knowledge=[],model=None,connections={'values':{},'configured':{'google':store.credentials.ready('google')},'checked':{'google':store.credentials.checked['google']} if 'google' in store.credentials.checked else {},'google_app_ready':store.credentials.public().get('google_app_ready',False)})
+        commercial.update(examples=[],knowledge=[],model=None,connections={'values':{},'automation':{'enabled':bool(store.credentials.automation['enabled'])},'configured':{'google':store.credentials.ready('google')},'checked':{'google':store.credentials.checked['google']} if 'google' in store.credentials.checked else {},'google_app_ready':store.credentials.public().get('google_app_ready',False)})
     return {'user':user,'leads':[l for l in store.leads() if l['id'] in ids], 'meetings':meetings,
             'workspace':workspace,'commercial':commercial,'team':store.team_state(user),
             'lead_temperature':store.lead_temperatures(ids),

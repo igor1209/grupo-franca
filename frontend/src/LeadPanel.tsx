@@ -25,6 +25,7 @@ export function LeadPanel({lead,state,manager,act,busy,edit,remove,block,close}:
   return <aside className="side-panel" aria-label="Ficha do contato">
     <header className="panel-head"><h2 ref={heading} tabIndex={-1}>{lead.name||lead.company}</h2><Button variant="icon" title="Fechar ficha" onClick={close}><X size={16}/></Button></header>
     <div className="panel-body">
+      {lead.paused&&!lead.blocked&&<p className="status amber">IA pausada neste contato</p>}
       <section><h3>Contato</h3>
         <Row label="Empresa">{lead.company||'—'}</Row>
         <Row label="Telefone">{lead.contact||'—'}</Row>
@@ -43,7 +44,7 @@ export function LeadPanel({lead,state,manager,act,busy,edit,remove,block,close}:
       <div className="gf-actions">
         {link&&<a className="btn primary" href={link} target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>}
         {can(state,'edit')&&<Button onClick={()=>edit(lead)}>Editar cadastro</Button>}
-        {!lead.blocked&&can(state,'message')&&<Button disabled={busy} onClick={()=>void act({action:'pause',id:lead.id})}>{lead.paused?'Retomar IA':'Pausar IA'}</Button>}
+        {!lead.blocked&&can(state,'message')&&<Button disabled={busy} onClick={()=>void act({action:'pause',id:lead.id})}>{lead.paused?'Retomar IA neste contato':'Pausar IA neste contato'}</Button>}
         {!lead.blocked&&can(state,'edit')&&<Button variant="danger-text" disabled={busy} onClick={()=>block(lead)}>Não contatar</Button>}
         {manager&&<Button disabled={busy} onClick={async()=>{const data=await act({action:'gf_lead_export',id:lead.id});if(data)json(`contato-${lead.id}-dados.json`,data);}}>Exportar dados</Button>}
         {manager&&<Button variant="danger-text" onClick={()=>remove(lead)}>Excluir contato</Button>}

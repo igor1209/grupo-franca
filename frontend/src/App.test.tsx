@@ -160,14 +160,14 @@ it('tranca a nota confidencial ao sair e quando a sessão expira',async()=>{
  await userEvent.click(screen.getByRole('button',{name:'Sair'}));
  await waitFor(()=>expect(lock).toHaveBeenCalled());
 });
-it('ficha do contato: Não contatar só depois da confirmação e Pausar IA',async()=>{
+it('ficha do contato: Não contatar só depois da confirmação e Pausar IA neste contato',async()=>{
  const {calls}=setup();render(<App/>);await screen.findByRole('heading',{name:'Visão geral'});
  await userEvent.click(screen.getByRole('button',{name:'Novo contato'}));
  await userEvent.type(screen.getByLabelText('Nome',{exact:true}),'Ana');
  await userEvent.type(screen.getByLabelText('Telefone / contato'),'11987654321');
  await userEvent.click(screen.getByRole('button',{name:'Salvar contato'}));
  await screen.findByRole('heading',{name:'Ana'});
- await userEvent.click(screen.getByRole('button',{name:'Pausar IA'}));
+ await userEvent.click(screen.getByRole('button',{name:'Pausar IA neste contato'}));
  await waitFor(()=>expect(calls.filter(c=>c.action==='pause')).toEqual([{action:'pause',id:1}]));
  const panel=within(screen.getByRole('complementary',{name:'Ficha do contato'}));
  await userEvent.click(panel.getByRole('button',{name:'Não contatar'}));
