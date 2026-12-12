@@ -144,13 +144,22 @@ async def security_envelope(request: Request, call_next):
         if path.startswith('/api/auth/'):
             operation=path.rsplit('/',1)[-1]
             limit, window = {'login':(24,300),'setup':(5,3600),'password':(10,300)}.get(operation,(30,60))
-            blocked=limited(request,'auth:'+operation,client_key(request,DB),limit,window)
+            # Nome desconhecido cai num balde só: inventar nomes não cria limites novos.
+            known = operation in {'login','setup','password','logout','mfa-start','mfa-confirm','mfa-verify','mfa-reset','sessions','revoke-session'}
+            blocked=limited(request,'auth:'+(operation if known else 'other'),client_key(request,DB),limit,window)
         elif path == '/api/action':
-            blocked=limited(request,'action',session_key(request,DB),240,60)
+            # Por sessão e também por IP: trocar o cookie não escapa do limite.
+            blocked=(limited(request,'action',session_key(request,DB),240,60)
+                     or limited(request,'action-ip',client_key(request,DB),480,60))
         elif path.startswith('/api/whatsapp/'):
-            blocked=limited(request,'whatsapp',session_key(request,DB),30,60)
+            blocked=(limited(request,'whatsapp',session_key(request,DB),30,60)
+                     or limited(request,'whatsapp-ip',client_key(request,DB),60,60))
         else:
             blocked=limited(request,'read',client_key(request,DB),300,60)
+        if blocked:
+            return apply_headers(request, blocked)
+    elif path == '/oauth/google/callback':
+        blocked=limited(request,'oauth',client_key(request,DB),20,60)
         if blocked:
             return apply_headers(request, blocked)
     response = await call_next(request)
@@ -292,8 +301,8 @@ def authentication(operation: str, data: dict, request: Request):
 def google_callback(code: str = '', state: str = '', error: str = ''):
     store = WorkspaceStore(DB)
     try:
-        with service.lock:
-            google_accounts.Vault(store).finish(code, state, error)
+        # Sem a trava global: finish usa transação própria, e um flood aqui não pode travar as ações.
+        google_accounts.Vault(store).finish(code, state, error)
         return HTMLResponse('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Grupo França</title><body style="background:#0b0b0b;color:#eee;font:16px sans-serif;padding:40px"><h1>Google Calendar autorizado.</h1><p>Feche esta aba e atualize os dados na plataforma para testar a conexão.</p><a style="color:#8ab4ff" href="http://127.0.0.1:8780">Voltar à plataforma</a></body></html>')
     except Exception:
         return HTMLResponse('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><body><h1>Autorização não concluída.</h1><p>Volte à plataforma e inicie a conexão novamente. Use a mesma conta Google das suas reservas e conceda as permissões de agenda. Se o problema persistir, peça ao administrador para conferir a integração.</p></body></html>', status_code=400)
