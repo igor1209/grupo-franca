@@ -410,6 +410,9 @@ def install(app, path, token, http_factory=None):
     def fail(error, status):
         return JSONResponse({"error": safe_diagnostic(error)}, status)
 
+    def busy():
+        return JSONResponse({"error": "Sistema ocupado. Tente de novo em instantes."}, 503, headers={"Retry-After": "2"})
+
     @app.post("/api/voice-live/session")
     async def live_session(request: Request):
         try:
@@ -456,6 +459,8 @@ def install(app, path, token, http_factory=None):
             return {"sdp": answer, "max_seconds": MAX_SESSION_SECONDS, "cid": cid, "tools": tools}
         except (PermissionError, AccessError) as error:
             return fail(error, 403)
+        except sqlite3.OperationalError:
+            return busy()
         except (ValueError, httpx.HTTPError) as error:
             AUDIO_LOG.warning("live session rejected/failed: %s", safe_diagnostic(error))
             return fail(error, 400)
@@ -468,7 +473,12 @@ def install(app, path, token, http_factory=None):
             return fail(error, 403)
         except ValueError as error:
             return fail(error, 403)
-        body = await request.json()
+        except sqlite3.OperationalError:
+            return busy()
+        try:
+            body = await request.json()
+        except ValueError:
+            body = {}
         body = body if isinstance(body, dict) else {}
         raw = body.get("latency_ms")
         values = [int(v) for v in raw[:50] if isinstance(v, (int, float)) and 0 <= v < 120_000] \
