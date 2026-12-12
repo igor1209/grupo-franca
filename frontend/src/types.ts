@@ -204,3 +204,6 @@ export const COMMERCIAL_STAGES: Record<string,string> = {
 export function commercialStage(state:State,lead:Lead){
   return state.team?.stages[String(lead.id)] || 'new';
 }
+
+/** Origem do contato: o valor gravado continua Inbound/Outbound; a tela mostra em português. */
+export const ORIGIN: Record<string, string> = { Outbound: "Prospecção ativa", Inbound: "Contato recebido" };

@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useState} from 'react';
-import {IconChartBar as ChartNoAxesColumnIncreasing,IconChartLine as ChartNoAxesCombined,IconLayoutKanban as LayoutGrid,IconUsers as Users,IconMessageCircle as MessageSquare,IconCalendar as CalendarDays,IconHistory as History,IconRobot as Bot,IconChartBar as BarChart3,IconChevronDown as ChevronDown,IconMenu2 as Menu,IconLogout as LogOut,IconKey as KeyRound,IconShieldCheck as ShieldCheck,IconRefresh as RefreshCw} from '@tabler/icons-react';
+import {IconClock as Clock,IconChartBar as ChartNoAxesColumnIncreasing,IconChartLine as ChartNoAxesCombined,IconLayoutKanban as LayoutGrid,IconUsers as Users,IconMessageCircle as MessageSquare,IconCalendar as CalendarDays,IconHistory as History,IconRobot as Bot,IconChartBar as BarChart3,IconChevronDown as ChevronDown,IconMenu2 as Menu,IconLogout as LogOut,IconKey as KeyRound,IconShieldCheck as ShieldCheck,IconRefresh as RefreshCw} from '@tabler/icons-react';
 import type {Icon as TablerIcon} from '@tabler/icons-react';
 import {Access} from './Access';
 import {api,connect} from './api';
@@ -7,23 +7,24 @@ import {lock} from './secretNotes';
 import {Avatar,Brand,Button,EmptyArt,Loading,Modal,Toast} from './components';
 import {can,type State,type Lead,type Page,type Action,type Session} from './types';
 import {Overview,SalesPipeline,Management} from './Workplace';
-import {Contacts,ContactForm,Growth,Agenda} from './Platform';
+import {Contacts,ContactForm,Growth,Agenda,Integrations} from './Platform';
 import {Approvals} from './Approvals';
 import {LeadPanel} from './LeadPanel';
 import {Cadences} from './Operations';
 import {VoicePanel,VoiceSettings} from './Voice';
 import {WhatsAppPage,CallsHistory,CadenceHistory,Returns,AgentSettings} from './Sections';
 
-type Screen=Page|'whatsapp'|'history_calls'|'history_cadences'|'returns'|'approvals';
+type Screen=Page|'whatsapp'|'history_calls'|'history_cadences'|'returns'|'approvals'|'integrations';
 const menu:readonly [Screen,string,TablerIcon][]=[
   ['dashboard','Visão geral',ChartNoAxesColumnIncreasing],
   ['growth','Análise comercial',ChartNoAxesCombined],
   ['pipeline','Funil comercial',LayoutGrid],
   ['contacts','Contatos',Users],
+  ['returns','Retornos',Clock],
   ['whatsapp','WhatsApp',MessageSquare],
   ['agenda','Agenda',CalendarDays],
 ];
-const titles:Partial<Record<Screen,string>>={approvals:'Aprovações',history_calls:'Ligações individuais',history_cadences:'Histórico de cadências',returns:'Retornos',settings:'Agentes de IA',cadences:'Fluxo de cadência',blocked:'Blacklist',team:'Equipe'};
+const titles:Partial<Record<Screen,string>>={approvals:'Aprovações',history_calls:'Ligações individuais',history_cadences:'Histórico de cadências',returns:'Retornos',settings:'Agentes de IA',cadences:'Cadências',blocked:'Não contatar',integrations:'Integrações',team:'Equipe'};
 export default function App(){
   const [session,setSession]=useState<Session|null>(null),[state,setState]=useState<State|null>(null);
   const [page,setPage]=useState<Screen>('dashboard'),[busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -67,16 +68,17 @@ export default function App(){
   function navigate(next:Screen){
     if(!manager&&['settings','team','cadences','blocked','approvals'].includes(next))return;
     setPage(next);setSidebar(false);setSelected(null);
-    if(['history_calls','history_cadences','returns'].includes(next))setHistoryOpen(true);
-    if(['settings','cadences','blocked'].includes(next))setSettingsOpen(true);
+    if(['history_calls','history_cadences'].includes(next))setHistoryOpen(true);
+    if(['settings','cadences','blocked','integrations'].includes(next))setSettingsOpen(true);
   }
   const legacyNavigate=(next:Page)=>navigate(next==='inbox'?'whatsapp':next==='history'?'history_calls':next);
   const open=(id:number)=>setSelected(id);
   const newContact=()=>{if(can(state,'create')){setEditing(null);setForm('new');}else notify('Cadastro não autorizado para este perfil.',true);};
   const edit=(l:Lead)=>{if(can(state,'edit')){setSelected(null);setEditing(l);setForm('edit');}else notify('Edição não autorizada para este perfil.',true);};
   const confirm=(text:string,data:Record<string,unknown>,options?:{label?:string;done?:()=>void})=>setConfirmation({text,data,...options});
-  const activeHistory=['history_calls','history_cadences','returns'].includes(page);
-  const activeSettings=['settings','cadences','blocked'].includes(page);
+  const activeHistory=['history_calls','history_cadences'].includes(page);
+  const activeSettings=['settings','cadences','blocked','integrations'].includes(page);
+  const overdue=state.leads.filter(l=>l.followup&&!l.blocked&&l.followup<=state.now).length;
   const title=menu.find(([key])=>key===page)?.[1]||titles[page]||'Grupo França';
   document.title=title+' · Grupo França';
   return <div className={"app-shell"+(lead?" has-panel":"")}>
@@ -85,13 +87,13 @@ export default function App(){
     <aside className={'sidebar '+(sidebar?'mobile-open':'')}>
       <div className="brand"><Brand className="sidebar-logo"/></div>
       <nav aria-label="Menu principal">
-        <span className="nav-label">Workspace</span>
-        {menu.map(([key,label,Icon])=><button key={key} disabled={busy} className={page===key?'active':''} aria-current={page===key?'page':undefined} onClick={()=>navigate(key)}><Icon size={18} strokeWidth={1.65}/><span>{label}</span></button>)}
+        <span className="nav-label">Comercial</span>
+        {menu.map(([key,label,Icon])=><button key={key} disabled={busy} className={page===key?'active':''} aria-current={page===key?'page':undefined} onClick={()=>navigate(key)}><Icon size={18} strokeWidth={1.65}/><span>{label}</span>{key==='returns'&&overdue>0&&<span className="nav-count" title="Retornos vencidos">{overdue}</span>}</button>)}
         <div className="nav-group"><button className={activeHistory?'group-selected':''} aria-expanded={historyOpen} aria-controls="history-menu" onClick={()=>setHistoryOpen(v=>!v)}><History size={18}/><span>Histórico</span><ChevronDown size={14} className={historyOpen?'chevron-open':''}/></button>
-          {historyOpen&&<div className="nav-submenu" id="history-menu">{([['history_calls','Ligações individuais'],['history_cadences','Cadências'],['returns','Retornos']] as const).map(([key,label])=><button key={key} disabled={busy} className={page===key?'active':''} aria-current={page===key?'page':undefined} onClick={()=>navigate(key)}>{label}</button>)}</div>}
+          {historyOpen&&<div className="nav-submenu" id="history-menu">{([['history_calls','Ligações individuais'],['history_cadences','Cadências executadas']] as const).map(([key,label])=><button key={key} disabled={busy} className={page===key?'active':''} aria-current={page===key?'page':undefined} onClick={()=>navigate(key)}>{label}</button>)}</div>}
         </div>
         {manager&&<div className="nav-group"><button className={activeSettings?'group-selected':''} aria-expanded={settingsOpen} aria-controls="settings-menu" onClick={()=>setSettingsOpen(v=>!v)}><Bot size={18}/><span>Configuração</span><ChevronDown size={14} className={settingsOpen?'chevron-open':''}/></button>
-          {settingsOpen&&<div className="nav-submenu" id="settings-menu">{([['settings','Agentes de IA'],['cadences','Fluxo de Cadência'],['blocked','Blacklist']] as const).map(([key,label])=><button key={key} disabled={busy} className={page===key?'active':''} aria-current={page===key?'page':undefined} onClick={()=>navigate(key)}>{label}</button>)}</div>}
+          {settingsOpen&&<div className="nav-submenu" id="settings-menu">{([['settings','Agentes de IA'],['cadences','Cadências'],['blocked','Não contatar'],['integrations','Integrações']] as const).map(([key,label])=><button key={key} disabled={busy} className={page===key?'active':''} aria-current={page===key?'page':undefined} onClick={()=>navigate(key)}>{label}</button>)}</div>}
         </div>}
         {manager&&<span className="nav-label">Gestão</span>}
         {manager&&<button disabled={busy} className={page==='team'?'active':''} onClick={()=>navigate('team')}><BarChart3 size={18}/><span>Equipe</span></button>}
@@ -116,6 +118,7 @@ export default function App(){
         {page==='returns'&&<><Returns state={state} open={open}/><VoicePanel state={state} mode="returns"/></>}
         {page==='settings'&&manager&&<><AgentSettings state={state} act={act} busy={busy}/><VoiceSettings state={state}/>
         </>}
+        {page==='integrations'&&manager&&<Integrations state={state} act={act} busy={busy} notify={notify}/>}
         {page==='cadences'&&manager&&<Cadences state={state} act={act} busy={busy} open={open} confirm={confirm}/>}
         {page==='team'&&manager&&<Management state={state} act={act} busy={busy}/>}
         {page==='approvals'&&manager&&<Approvals state={state} act={act} busy={busy}/>}
