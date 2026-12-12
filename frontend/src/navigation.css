@@ -5,7 +5,7 @@
 .sidebar nav .group-selected {outline:1px solid var(--blue);outline-offset:-1px;}
 .sidebar nav .nav-group>button>svg:last-child {margin-left:auto;transition:transform .15s;}
 .sidebar nav .chevron-open {transform:rotate(180deg);}
-.channel-contact {display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 0;border-bottom:1px solid #29292e;}
+.channel-contact {display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 0;border-bottom:1px solid var(--gf-control);}
 .channel-contact:last-child {border-bottom:0;}
 .channel-contact b,.channel-contact small {display:block;}
 .channel-contact small {margin-top:5px;}

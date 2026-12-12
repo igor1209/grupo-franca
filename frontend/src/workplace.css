@@ -2,11 +2,11 @@
 :root,
 :root[data-theme="dark"]{
   --bg: #000;
-  --surface: #0c0c0c;
-  --surface-soft: #141414;
-  --ink: #e1ece8;
+  --surface: var(--gf-bg);
+  --surface-soft: var(--gf-bg);
+  --ink: var(--gf-text);
   --muted: #9aa8a3;
-  --border: #242a28;
+  --border: var(--gf-control);
   --blue: #1473e6;
   --green: #28bf8b;
   --violet: #6aa6f2;
@@ -27,7 +27,7 @@ main{
   width: 218px;
   padding: 24px 12px 0;
   background: #111;
-  border-right: 1px solid #252525;
+  border-right: 1px solid var(--gf-control);
   color: #c6c6cc;
 }
 .main-shell{
@@ -38,7 +38,7 @@ main{
   height: 74px;
   padding: 0 16px 22px;
   margin: 0 0 12px;
-  border-bottom: 1px solid #242424;
+  border-bottom: 1px solid var(--gf-control);
   background: #000;
   justify-content: flex-start;
 }
@@ -74,7 +74,7 @@ main{
   box-shadow: none;
 }
 .sidebar nav button:hover:not(:disabled){
-  background: #202023;
+  background: var(--gf-control);
   color: #fff;
 }
 .sidebar nav button.active{
@@ -92,13 +92,13 @@ main{
 }
 .sidebar nav button em{
   margin-left: auto;
-  background: #28282d;
+  background: var(--gf-control);
   color: #ddd;
   font-size: var(--gf-fs-xs);
 }
 .sidebar-footer{
   padding: 14px 0;
-  border-top: 1px solid #272727;
+  border-top: 1px solid var(--gf-control);
   margin-top: 15px;
 }
 .account{
@@ -138,7 +138,7 @@ main{
 .topbar{
   height: 62px;
   padding: 0 30px;
-  border-bottom: 1px solid #202023;
+  border-bottom: 1px solid var(--gf-control);
   background: #060606;
 }
 .breadcrumbs b{
@@ -167,8 +167,8 @@ h3{
 }
 .card,
 .info-banner{
-  background: #0c0c0c;
-  border: 1px solid #28282c;
+  background: var(--gf-bg);
+  border: 1px solid var(--gf-control);
   border-radius: 11px;
   box-shadow: none;
 }
@@ -180,13 +180,13 @@ h3{
   color: #a3a3aa;
 }
 .btn{
-  background: #131313;
+  background: var(--gf-bg);
   border-color: #303036;
-  color: #e8e8ed;
+  color: var(--gf-text);
   box-shadow: none !important;
 }
 .btn:hover:not(:disabled){
-  background: #202023;
+  background: var(--gf-control);
   border-color: #5a506d;
 }
 .btn.primary{
@@ -208,8 +208,8 @@ h3{
 input,
 textarea,
 select{
-  background: #101010;
-  color: #efeff3;
+  background: var(--gf-bg);
+  color: var(--gf-text);
   border-color: #303034;
   font-size: var(--gf-fs-sm);
 }
@@ -227,12 +227,12 @@ textarea::placeholder{
   color: #7f7f89;
 }
 .avatar{
-  background: #252329;
+  background: var(--gf-control);
   color: var(--violet);
   border: 1px solid #343039;
 }
 .status{
-  background: #202025;
+  background: var(--gf-control);
   color: #c8c8d0;
   border: 1px solid #303039;
 }
@@ -242,7 +242,7 @@ textarea::placeholder{
   background: rgba(20,115,230,.28);
 }
 .status.green{
-  background: #102a21;
+  background: var(--tag-green-bg);
   color: #78d5b2;
 }
 .status.amber{
@@ -267,18 +267,18 @@ textarea::placeholder{
   overflow-x: auto;
 }
 table th{
-  background: #101012;
+  background: var(--gf-bg);
   color: #9696a1;
 }
 table td{
-  border-color: #242428;
+  border-color: var(--gf-control);
   color: #d6d6de;
 }
 table tbody tr:hover{
-  background: #131316;
+  background: var(--gf-bg);
 }
 .toolbar{
-  border-color: #29292d;
+  border-color: var(--gf-control);
   background: transparent;
 }
 .data-note{
@@ -328,7 +328,7 @@ table tbody tr:hover{
   font-size: var(--gf-fs-display);
   line-height: 1;
   grid-column: 1/-1;
-  color: #f4f4f7;
+  color: var(--gf-text);
   letter-spacing: -1px;
 }
 .work-home-grid{
@@ -343,7 +343,7 @@ table tbody tr:hover{
   width: 100%;
   padding: 14px 0;
   border: 0;
-  border-bottom: 1px solid #252529;
+  border-bottom: 1px solid var(--gf-control);
   background: none;
   text-align: left;
 }
@@ -456,7 +456,7 @@ table tbody tr:hover{
   align-items: center;
   justify-content: space-between;
   padding: 17px 14px;
-  border-bottom: 1px solid #242428;
+  border-bottom: 1px solid var(--gf-control);
 }
 .sales-column > header > span{
   display: flex;
@@ -498,7 +498,7 @@ table tbody tr:hover{
   padding: 13px;
   border: 1px solid #303035;
   border-radius: 9px;
-  background: #121212;
+  background: var(--gf-bg);
   display: grid;
   gap: 7px;
   cursor: grab;
@@ -532,7 +532,7 @@ table tbody tr:hover{
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-top: 1px solid #26262b;
+  border-top: 1px solid var(--gf-control);
   margin-top: 6px;
   padding-top: 4px;
   font-size: var(--gf-fs-xs);
@@ -567,10 +567,10 @@ table tbody tr:hover{
 .access-card{
   width: 410px;
   max-width: 100%;
-  border: 1px solid #29292d;
+  border: 1px solid var(--gf-control);
   border-radius: 16px;
   padding: 32px;
-  background: #0a0a0a;
+  background: var(--gf-bg);
 }
 .access-logo{
   display: block;
@@ -639,8 +639,8 @@ dialog .work-permissions label{
   flex-wrap: wrap;
 }
 .gf-letter{
-  background: #101010;
-  border-color: #29292e;
+  background: var(--gf-bg);
+  border-color: var(--gf-control);
 }
 .gf-letter > small{
   display: block;
@@ -654,15 +654,15 @@ dialog .work-permissions label{
   color: #f59ba9 !important;
 }
 .message{
-  background: #17171b !important;
-  color: #e8e8ed;
+  background: var(--gf-bg) !important;
+  color: var(--gf-text);
   border-color: #323238 !important;
 }
 .message.user{
   background: #282035 !important;
 }
 .message p{
-  color: #e1e1e7 !important;
+  color: var(--gf-text) !important;
 }
 .message small{
   color: #9e93ae !important;
@@ -670,7 +670,7 @@ dialog .work-permissions label{
 [data-theme="dark"] .card,
 [data-theme="dark"] .toolbar,
 [data-theme="dark"] dialog{
-  background: #0c0c0c;
+  background: var(--gf-bg);
   border-color: #2c2c31;
 }
 [data-theme="dark"] .topbar{
@@ -756,7 +756,7 @@ dialog .work-permissions label{
 }
 .contact-filters{
   padding: 15px 18px;
-  border-bottom: 1px solid #29292e;
+  border-bottom: 1px solid var(--gf-control);
 }
 .contact-filters > summary{
   cursor: pointer;
