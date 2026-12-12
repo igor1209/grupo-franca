@@ -37,6 +37,9 @@ TOKEN = secrets.token_urlsafe(32)
 service = CommercialService()
 wa_bridge = whatsapp.Bridge(ROOT, BASE, DB)
 wa_lock = threading.Lock()
+# Ação espera a anterior terminar (e-mail/Google levam até ~25 s) em vez de falhar na hora.
+ACTION_WAIT = 25
+BUSY = {'error':'Há uma operação em andamento. Tente de novo em instantes.'}
 
 def prune_backups(folder, keep=10):
     """Startup backups only; the names sort by timestamp, so the oldest come first."""
@@ -357,8 +360,8 @@ def action(data: dict, request: Request):
         try: audit_store.audit(user,'gf_automation',None,{'enabled':False})
         finally: audit_store.db.close()
         return {'ok':True}
-    if not service.lock.acquire(blocking=False):
-        return JSONResponse({'error':'Há uma operação em andamento. Aguarde.'},409)
+    if not service.lock.acquire(timeout=ACTION_WAIT):
+        return JSONResponse(BUSY,503,headers={'Retry-After':'2'})
     store=None
     try:
         store=WorkspaceStore(DB)
@@ -500,8 +503,8 @@ def whatsapp_action(op: str, data: dict, request: Request):
     acquired=False
     store=None
     try:
-        acquired=service.lock.acquire(blocking=False)
-        if not acquired: return JSONResponse({'error':'Há uma operação em andamento. Aguarde.'},409)
+        acquired=service.lock.acquire(timeout=ACTION_WAIT)
+        if not acquired: return JSONResponse(BUSY,503,headers={'Retry-After':'2'})
         store=WorkspaceStore(DB)
         return whatsapp.operation(store,request.state.user,wa_bridge,op,data)
     except AccessError as exc: return JSONResponse({'error':str(exc)},403)

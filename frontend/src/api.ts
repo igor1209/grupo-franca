@@ -2,8 +2,8 @@ let token = "";
 // background: atualização automática da tela; o servidor não conta como uso (a sessão expira por inatividade).
 export async function api<T>(path: string, data?: unknown, background = false): Promise<T> {
   let response: Response;
-  // O servidor processa uma ação por vez e responde 409 quando há outra em andamento (ex.: a tela
-  // dispara duas leituras ao abrir). Repete até 3 vezes em vez de mostrar erro ao usuário.
+  // O servidor processa uma ação por vez; se a fila passar do tempo, responde 503 (ocupado).
+  // Repete até 3 vezes em vez de mostrar erro. 409 é conflito de verdade (ex.: duplicado): não repete.
   for (let attempt = 1; ; attempt++) {
     try {
       response = await fetch(path, {
@@ -14,7 +14,7 @@ export async function api<T>(path: string, data?: unknown, background = false): 
     } catch {
       throw new Error("Sem conexão com o servidor. Verifique se o sistema está em execução e tente novamente.");
     }
-    if (response.status !== 409 || attempt >= 3) break;
+    if (response.status !== 503 || attempt >= 3) break;
     await new Promise((resolve) => setTimeout(resolve, 300));
   }
   let result;
