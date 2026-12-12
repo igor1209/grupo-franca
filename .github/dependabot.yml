@@ -10,6 +10,9 @@ updates:
     directory: /frontend
     schedule: {interval: weekly}
     groups: {frontend: {patterns: ["*"]}}
+    # Versões maiores (ex.: TypeScript 8, Vite 9) quebram com mais facilidade: atualizar à mão, uma por vez.
+    # Alertas de segurança continuam abrindo PR mesmo para versão maior.
+    ignore: [{dependency-name: "*", update-types: ["version-update:semver-major"]}]
   - package-ecosystem: github-actions
     directory: /
     schedule: {interval: weekly}
