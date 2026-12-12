@@ -29,6 +29,19 @@ class MigrationAPITests(unittest.TestCase):
         self.temp.cleanup()
     def post(self,data):return self.client.post('/api/action',json=data,headers=self.headers)
     def state(self):return self.client.get('/api/state',headers=self.headers).json()
+    def test_action_waits_for_a_short_busy_lock_and_says_busy_with_503(self):
+        import threading,time
+        main.service.lock.acquire()
+        threading.Timer(0.5,main.service.lock.release).start()
+        self.assertEqual(self.post({'action':'notes','id':self.lid,'notes':'x','followup':''}).status_code,200)
+        main.service.lock.acquire()
+        try:
+            with patch.object(main,'ACTION_WAIT',0.1):
+                busy=self.post({'action':'notes','id':self.lid,'notes':'x','followup':''})
+        finally: main.service.lock.release()
+        self.assertEqual(busy.status_code,503)
+        self.assertTrue(busy.headers['retry-after'])
+
     def test_old_data_and_backup_preserved(self):
         self.assertEqual(self.state()['leads'][0]['company'],'Empresa antiga')
         contact=self.client.get('/api/contact',params={'id':self.lid},headers=self.headers).json()
