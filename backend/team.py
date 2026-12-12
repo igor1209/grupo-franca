@@ -283,10 +283,11 @@ class TeamStore(GrowthStore):
         return row['id']
 
     def require_lead(self, user, lid):
+        # Vendedor recebe a mesma resposta para contato inexistente e alheio: não revela o que existe.
+        if user['role'] != 'manager' and not self.db.execute('SELECT 1 FROM team_assignments WHERE lead_id=? AND user_id=?', (lid,user['id'])).fetchone():
+            raise AccessError('Contato não encontrado na sua carteira.')
         if not self.lead(lid):
             raise ValueError('Contato não encontrado.')
-        if user['role'] != 'manager' and not self.db.execute('SELECT 1 FROM team_assignments WHERE lead_id=? AND user_id=?', (lid,user['id'])).fetchone():
-            raise AccessError('Este contato não pertence à sua carteira.')
 
     def visible_ids(self, user):
         if user['role'] == 'manager':
