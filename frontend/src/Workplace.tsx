@@ -682,7 +682,7 @@ export function Management({ state, act: run, busy }: Props) {
                   <th>Contato</th>
                   <th>Responsável atual</th>
                   <th>Atribuir a</th>
-                  <th></th>
+                  <th><span className="sr-only">Ações</span></th>
                 </tr>
               </thead>
               <tbody>

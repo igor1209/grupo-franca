@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {IconPlus as Plus,IconQrcode as QrCode,IconRefresh as RefreshCw,IconDeviceFloppy as Save,IconSend as Send,IconExternalLink as ExternalLink} from '@tabler/icons-react';
-import {Button,Empty,Header,Modal,useConfirm} from './components';
+import {Button,Empty,Header,Loading,Modal,useConfirm} from './components';
 import {api,date} from './api';
 import {can,type State} from './types';
 import './whatsapp.css';
@@ -69,7 +69,7 @@ export function WhatsAppIntegration({state}:{state:State}){
      {!!connection.sends.length&&<details className="wa-log"><summary>Últimos envios</summary>{connection.sends.map(s=><div key={s.id}><b>{state.leads.find(l=>l.id===s.lead_id)?.name||'Contato'} · {kinds[s.kind]}</b><small>{date(s.created)} · {s.purpose==='test'?'Teste':'Atendimento'} · {s.status==='sent'?(s.ack<0?'Falha informada pelo WhatsApp':s.ack>=3?'Lida':s.ack>=2?'Entregue':s.ack>=1?'Recebida pelo servidor':'Enviada · aguardando confirmação'):s.status==='unknown'?'Sem confirmação · confira no WhatsApp':s.status==='failed'?'Não enviada':'Em envio'}</small>{s.error&&<small>{s.error}</small>}</div>)}</details>}
     </>}
     {tab==='assistant'&&<><h3>França IA · Aquisição de clientes</h3><p>O agente segue o padrão definido pelo Grupo França. O conector já permite enviar os modelos configurados.</p><p>Respostas automáticas da IA e gatilhos após ligações ainda não estão ligados a este canal. Nenhuma conversa será respondida automaticamente nesta versão.</p></>}
-   </>:<Empty title={loaded?'Nenhuma conexão disponível':'Carregando conexões…'} description={manager?'Adicione uma conexão e escaneie o QR Code no celular.':'O gerente precisa vincular uma conexão à sua conta.'}/>}</section>
+   </>:!loaded?<Loading/>:<Empty title='Nenhuma conexão disponível' description={manager?'Adicione uma conexão e escaneie o QR Code no celular.':'O gerente precisa vincular uma conexão à sua conta.'}/>}</section>
   </div>
   {adding&&<Modal title="Adicionar conexão" close={()=>setAdding(false)} busy={busy}><form onSubmit={e=>{e.preventDefault();void create()}}><label>Nome da conexão<input value={name} onChange={e=>setName(e.target.value)} placeholder="Comercial · Recife" maxLength={60} required/></label><label>Responsável<select value={owner} onChange={e=>setOwner(e.target.value)}>{state.team?.users.filter(u=>u.active).map(u=><option value={u.id} key={u.id}>{u.name}</option>)}</select></label><div className="modal-actions"><Button type="submit" variant="primary" disabled={busy}>Criar conexão</Button></div></form></Modal>}
   {preview&&<Modal title="Revisar mensagem" description="Este envio é real e chegará ao WhatsApp do contato." busy={busy} close={()=>setPreview(null)}><p><b>Destino:</b> +{preview.phone}</p><p><b>Finalidade:</b> {purpose==='test'?'Teste':'Atendimento'}</p><div className="wa-preview">{preview.text}</div>{error&&<p role="alert" className="wa-error">{error} Confira em "Últimos envios" antes de tentar de novo.</p>}<div className="modal-actions"><Button disabled={busy} onClick={()=>setPreview(null)}>Cancelar</Button><Button variant="primary" disabled={busy} onClick={()=>void send()}>{busy?'Enviando…':'Confirmar e enviar'}</Button></div></Modal>}
