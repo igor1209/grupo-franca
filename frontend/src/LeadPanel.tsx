@@ -4,7 +4,7 @@ import {date,json} from './api';
 import {Button,Temperature} from './components';
 import {ContactNotes,whatsappLink} from './Sections';
 import {SecretNote} from './SecretNote';
-import {can,type Action,type Lead,type State} from './types';
+import {can,ORIGIN,type Action,type Lead,type State} from './types';
 
 const FACTS:Record<string,string>={company:'Empresa',activity:'Atividade',difficulty:'Dificuldade',process:'Processo atual',interest:'Interesse',decision_role:'Papel na decisão',timing:'Prazo',next_action:'Próxima ação'};
 
@@ -28,7 +28,7 @@ export function LeadPanel({lead,state,manager,act,busy,edit,remove,block,close}:
       <section><h3>Contato</h3>
         <Row label="Empresa">{lead.company||'—'}</Row>
         <Row label="Telefone">{lead.contact||'—'}</Row>
-        <Row label="Origem">{lead.origin}{lead.target?` · ${lead.target}`:''}</Row>
+        <Row label="Origem">{ORIGIN[lead.origin]||lead.origin}{lead.target?` · ${lead.target}`:''}</Row>
         <Row label="Responsável">{owner||'—'}</Row>
       </section>
       <section><h3>Funil</h3>

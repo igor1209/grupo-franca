@@ -390,3 +390,4 @@ main:focus { outline: none; }
 .session-notice { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 200; background: var(--gf-surface-2); border: 1px solid var(--gf-line-strong); border-left: 3px solid var(--tag-orange); color: var(--gf-text); padding: 10px 14px; border-radius: var(--gf-r-sm); margin: 0; }
 .side-panel h2:focus { outline: none; }
 .mfa-qr { display: block; margin: 8px auto; background: #fff; padding: 8px; border-radius: var(--gf-r-sm); }
+.sidebar .nav-count { margin-left: auto; min-width: 18px; padding: 0 5px; border-radius: var(--gf-r-pill); background: var(--tag-orange-bg); color: var(--tag-orange); font-size: var(--gf-fs-xs); text-align: center; }

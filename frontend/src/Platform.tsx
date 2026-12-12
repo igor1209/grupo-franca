@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {IconArrowUpRight as ArrowUpRight,IconBrain as BrainCircuit,IconCheck as Check,IconDownload as Download,IconFileUpload as FileUp,IconMail as Mail,IconPencil as Pencil,IconRefresh as RefreshCw,IconDeviceFloppy as Save,IconSend as Send,IconTrash as Trash2} from '@tabler/icons-react';
 export {VisualAgenda as Agenda} from './VisualAgenda';
-import {can,commercialStage,COMMERCIAL_STAGES} from "./types";
+import {can,commercialStage,COMMERCIAL_STAGES,ORIGIN} from "./types";
 import type { Action, Lead, State } from "./types";
 import {
   Avatar,
@@ -211,8 +211,8 @@ export function ContactForm({
           <label>
             Origem
             <select name="origin" defaultValue={lead?.origin || "Outbound"}>
-              <option>Outbound</option>
-              <option>Inbound</option>
+              <option value="Outbound">{ORIGIN.Outbound}</option>
+              <option value="Inbound">{ORIGIN.Inbound}</option>
             </select>
           </label>
           <label>
@@ -581,8 +581,8 @@ export function Contacts({
             onChange={(event) => choose(setOrigin, event.target.value)}
           >
             <option value="">Todas as origens</option>
-            <option>Inbound</option>
-            <option>Outbound</option>
+            <option value="Inbound">{ORIGIN.Inbound}</option>
+            <option value="Outbound">{ORIGIN.Outbound}</option>
           </select>
           <select
             aria-label="Etapa"
@@ -634,7 +634,7 @@ export function Contacts({
                       <td>
                         {p.segment || "Não informado"}
                         <small className="owner">
-                          {p.source || lead.origin}
+                          {p.source || ORIGIN[lead.origin] || lead.origin}
                         </small>
                       </td>
                       <td>
@@ -999,7 +999,7 @@ export function Integrations({ state, act, busy, notify }: Props) {
     <>
       {confirmDialog}
       <Header
-        title="Canais e conexões"
+        title="Integrações"
         description="E-mail real, atendimento assistido ou automático e agenda com autorização própria."
       />
       <div className="gf-tabs">
@@ -1460,7 +1460,7 @@ export function Integrations({ state, act, busy, notify }: Props) {
       {startReal && (
         <Modal
           title="Iniciar operação real"
-          description="O histórico será preservado. Relato, objetivo, prazo e reservas de teste serão reiniciados; o simulador ficará desativado para este contato."
+          description="O histórico será preservado. Relato, objetivo, prazo e reservas de teste serão reiniciados; a IA ficará pausada para este contato."
           close={() => setStartReal(false)}
           busy={busy}
         >
@@ -1558,21 +1558,21 @@ export function FrancaAI({ state, act, busy, notify }: Props) {
           onClick={async () => {
             if (await act({ action: "config", provider: "França IA" }))
               notify?.(
-                "França IA ativada no simulador. O e-mail usa este motor ao preparar respostas.",
+                "França IA ativada. O e-mail usa este motor ao preparar respostas.",
               );
           }}
         >
           <BrainCircuit size={16} />
           {state.config.provider === "França IA"
-            ? "Ativa no simulador"
-            : "Ativar no simulador"}
+            ? "França IA ativa"
+            : "Ativar França IA"}
         </Button>
       </Header>
       <div className="info-banner">
         <BrainCircuit size={21} />
         <span>
-          Este motor combina um classificador Naive Bayes treinável, regras
-          comerciais e busca lexical em respostas aprovadas. Funciona sem API
+          Este motor combina um classificador treinável, regras comerciais e
+          busca nas respostas aprovadas. Funciona sem API
           paga. Não é um modelo de linguagem treinado do zero e não aprende
           sozinho com mensagens de clientes.
         </span>
@@ -1767,8 +1767,8 @@ export function FrancaAI({ state, act, busy, notify }: Props) {
           cadências.
         </p>
         <p>
-          Use Conversas para simular. No modo assistido de Canais e conexões, a
-          França IA prepara rascunhos para você revisar e enviar. Preços,
+          No modo assistido de Integrações → E-mail, a França IA prepara
+          rascunhos para você revisar e enviar. Preços,
           promessas e casos comerciais devem ser cadastrados e aprovados na base
           antes de serem usados.
         </p>

@@ -289,3 +289,10 @@ it("busca de contatos fica à vista e o filtro Sem responsável encontra contato
   fireEvent.change(select, { target: { value: "Sem responsável" } });
   expect(screen.queryByText("Nenhum contato neste filtro")).toBeNull();
 });
+
+it("origem aparece em português, mas grava o mesmo valor", () => {
+  render(<Contacts {...props()} state={fixture()} act={vi.fn()} />);
+  const select = screen.getByLabelText("Origem") as HTMLSelectElement;
+  expect([...select.options].map((o) => o.textContent)).toEqual(["Todas as origens", "Contato recebido", "Prospecção ativa"]);
+  expect([...select.options].map((o) => o.value)).toEqual(["", "Inbound", "Outbound"]);
+});
