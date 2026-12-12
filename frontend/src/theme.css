@@ -39,7 +39,7 @@
 
   /* Fonte */
   --gf-font: Inter, "Segoe UI", sans-serif;
-  --gf-fs-xs: 11px; --gf-fs-sm: 12px; --gf-fs: 13px; --gf-fs-lg: 16px; --gf-fs-xl: 20px; --gf-fs-display: 24px; /* escala única: 5 tamanhos de texto + 1 para números e títulos de página */
+  --gf-fs-xs: 12px; --gf-fs-sm: 13px; --gf-fs: 14px; --gf-fs-lg: 16px; --gf-fs-xl: 20px; --gf-fs-display: 24px; /* escala única: 5 tamanhos de texto + 1 para números e títulos de página */
 }
 
 /* Tags por significado: fundo escuro + texto claro da mesma matiz */
