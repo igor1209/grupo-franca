@@ -1,4 +1,4 @@
-import {useEffect} from 'react';
+import {useEffect,useRef} from 'react';
 import {IconX as X} from '@tabler/icons-react';
 import {date,json} from './api';
 import {Button,Temperature} from './components';
@@ -15,12 +15,15 @@ function Row({label,children}:{label:string;children:React.ReactNode}){
 /** Ficha do contato em painel lateral de 400 px (não bloqueia a lista), como no Twenty. */
 export function LeadPanel({lead,state,manager,act,busy,edit,remove,block,close}:{lead:Lead;state:State;manager:boolean;act:Action;busy:boolean;edit:(l:Lead)=>void;remove:(l:Lead)=>void;block:(l:Lead)=>void;close:()=>void}){
   useEffect(()=>{const key=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]'))close();};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[close]);
+  // Foco vai para a ficha ao abrir outro contato e volta para onde estava ao fechar.
+  const heading=useRef<HTMLHeadingElement>(null);
+  useEffect(()=>{const back=document.activeElement as HTMLElement|null;heading.current?.focus();return()=>{if(back?.isConnected)back.focus();};},[lead.id]);
   const stage=state.team?.stages[lead.id],stageLabel=lead.blocked?'Não contatar':state.team?.stage_labels[stage||'']||state.phases[lead.phase]||'';
   const owner=state.workspace.meta[lead.id]?.owner||state.user?.name||'';
   const link=!lead.blocked&&whatsappLink(lead.contact);
   const luiza=state.luiza_info?.[lead.id];
   return <aside className="side-panel" aria-label="Ficha do contato">
-    <header className="panel-head"><h2>{lead.name||lead.company}</h2><Button variant="icon" title="Fechar ficha" onClick={close}><X size={16}/></Button></header>
+    <header className="panel-head"><h2 ref={heading} tabIndex={-1}>{lead.name||lead.company}</h2><Button variant="icon" title="Fechar ficha" onClick={close}><X size={16}/></Button></header>
     <div className="panel-body">
       <section><h3>Contato</h3>
         <Row label="Empresa">{lead.company||'—'}</Row>
