@@ -90,6 +90,15 @@ class TeamAPITests(unittest.TestCase):
         finally: store.db.close()
         self.assertLess(after-before,20)
 
+    def test_unchanged_state_answers_304(self):
+        first=self.ana.get('/api/state',headers=self.headers)
+        tag=first.headers['etag']
+        same=self.ana.get('/api/state',headers={**self.headers,'If-None-Match':tag})
+        self.assertEqual(same.status_code,304)
+        self.assertTrue(same.headers['x-sdr-now'])
+        self.post(self.ana,{'action':'notes','id':self.la,'notes':'mudou','followup':''})
+        self.assertEqual(self.ana.get('/api/state',headers={**self.headers,'If-None-Match':tag}).status_code,200)
+
     def test_seller_sees_only_whether_automatic_ai_is_on(self):
         connections=self.state(self.ana)['commercial']['connections']
         self.assertEqual(connections['automation'],{'enabled':False})
