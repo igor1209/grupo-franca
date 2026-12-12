@@ -15,12 +15,13 @@
   /* Texto */
   --gf-text: #ebebeb;
   --gf-text-2: #b3b3b3;
-  --gf-text-3: #818181;
-  --gf-text-4: #666666;
+  --gf-text-3: #9a9a9a;
+  --gf-text-4: #8c8c8c; /* ≥ 4,5:1 em todas as superfícies (WCAG 1.4.3) */
 
   /* Bordas */
   --gf-line: #222222;
   --gf-line-strong: #484848;
+  --gf-control-line: #6c6c6c; /* borda de campo e botão: ≥ 3:1 em todas as superfícies (WCAG 1.4.11) */
 
   /* Acento (azul do Twenty, passos 3 a 12) e o tom quente da marca */
   --gf-accent: #4662d5;
@@ -141,9 +142,9 @@ html[data-theme="dark"] body {
 /* ── Botões: 28 px, raio 8; primário azul, secundário com borda fina ── */
 .app-shell .btn {
   min-height: 28px; height: 28px; padding: 0 10px; border-radius: var(--gf-r-sm); font-size: var(--gf-fs); font-weight: 500;
-  background: transparent; border: 1px solid #2c2c2c; color: var(--gf-text); box-shadow: none; gap: 6px;
+  background: transparent; border: 1px solid var(--gf-control-line); color: var(--gf-text); box-shadow: none; gap: 6px;
 }
-.app-shell .btn:hover:not(:disabled) { background: var(--gf-hover); border-color: #383838; }
+.app-shell .btn:hover:not(:disabled) { background: var(--gf-hover); border-color: var(--gf-text-3); }
 .app-shell .btn.primary { background: var(--gf-accent); border-color: #ffffff0f; color: #fff; }
 .app-shell .btn.primary:hover:not(:disabled) { background: var(--gf-accent-hover); border-color: #ffffff0f; }
 .app-shell .btn.icon { width: 28px; height: 28px; min-height: 28px; padding: 0; border-color: transparent; justify-content: center; }
@@ -256,12 +257,12 @@ html[data-theme="dark"] dialog label, .app-shell label { color: var(--gf-text-3)
 
 /* ── Campos de formulário: 32 px, borda fina, foco com anel do acento ── */
 .app-shell input:not([type="checkbox"]):not([type="radio"]), .app-shell select, .app-shell textarea {
-  background: var(--gf-bg); border: 1px solid #2c2c2c; border-radius: var(--gf-r-sm); color: var(--gf-text);
+  background: var(--gf-bg); border: 1px solid var(--gf-control-line); border-radius: var(--gf-r-sm); color: var(--gf-text);
   font-size: var(--gf-fs); padding: 0 10px; min-height: 32px;
 }
 .app-shell textarea { padding: 8px 10px; line-height: 1.5; }
 .app-shell input:not([type="checkbox"]):not([type="radio"]):focus, .app-shell select:focus, .app-shell textarea:focus {
-  border-color: var(--gf-accent-line); box-shadow: 0 0 0 3px var(--gf-accent-bg); outline: none;
+  border-color: var(--gf-accent-text); box-shadow: none; outline: 2px solid var(--gf-accent-text); outline-offset: 1px;
 }
 .app-shell input::placeholder, .app-shell textarea::placeholder { color: var(--gf-text-4); }
 .app-shell input[type="checkbox"], .app-shell input[type="radio"] { accent-color: var(--gf-accent); }
@@ -280,8 +281,8 @@ html[data-theme="dark"] .access-card { background: var(--gf-surface); border: 1p
 html[data-theme="dark"] .access-title h1 { font-size: var(--gf-fs-xl); font-weight: 600; letter-spacing: 0; }
 html[data-theme="dark"] .access-title svg { color: var(--gf-accent-text); }
 html[data-theme="dark"] .access-card p, html[data-theme="dark"] .access-card label { font-size: var(--gf-fs-sm); color: var(--gf-text-3); }
-html[data-theme="dark"] .access-card input:not([type="checkbox"]) { background: var(--gf-bg); border: 1px solid #2c2c2c; border-radius: var(--gf-r-sm); color: var(--gf-text); min-height: 32px; padding: 0 10px; font-size: var(--gf-fs); }
-html[data-theme="dark"] .access-card input:focus { border-color: var(--gf-accent-line); box-shadow: 0 0 0 3px var(--gf-accent-bg); outline: none; }
+html[data-theme="dark"] .access-card input:not([type="checkbox"]) { background: var(--gf-bg); border: 1px solid var(--gf-control-line); border-radius: var(--gf-r-sm); color: var(--gf-text); min-height: 32px; padding: 0 10px; font-size: var(--gf-fs); }
+html[data-theme="dark"] .access-card input:focus { border-color: var(--gf-accent-text); box-shadow: none; outline: 2px solid var(--gf-accent-text); outline-offset: 1px; }
 html[data-theme="dark"] .access-card .btn { height: 32px; min-height: 32px; border-radius: var(--gf-r-sm); font-size: var(--gf-fs); font-weight: 500; box-shadow: none; }
 html[data-theme="dark"] .access-card .btn.primary { background: var(--gf-accent); border: 1px solid #ffffff0f; color: #fff; }
 html[data-theme="dark"] .access-card .btn.primary:hover:not(:disabled) { background: var(--gf-accent-hover); }
@@ -370,3 +371,6 @@ html[data-theme="dark"] .startup .empty-art .art-right { fill: #d46a68; }
 html[data-theme="dark"] .startup .empty-art .art-hole { fill: var(--gf-bg); }
 html[data-theme="dark"] .startup > p { color: var(--gf-text-2); font-size: var(--gf-fs); text-align: center; }
 html[data-theme="dark"] .startup .btn { height: 32px; border-radius: var(--gf-r-sm); }
+
+/* Foco de teclado sempre visível, 2 px, contraste ≥ 7:1 (WCAG 2.4.7). */
+:focus-visible { outline: 2px solid var(--gf-accent-text); outline-offset: 2px; }
