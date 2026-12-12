@@ -59,6 +59,7 @@ class PayloadTests(unittest.TestCase):
 class RouteTests(unittest.TestCase):
     def setUp(self):
         live._ACTIVE.clear()
+        live._DAILY.clear()
         self.app = FastAPI()
         self.seen = []
         live.install(self.app, lambda: DBPATH, lambda: "tok", mock_client(seen=self.seen))
@@ -92,6 +93,16 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(self.post().status_code, 400)
         self.client.post("/api/voice-live/stop", json={"cid": cid, "latency_ms": [1400, "x", -5]}, headers=ORIGIN)
         self.assertEqual(self.post().status_code, 200)
+
+    def test_daily_session_limit_per_user(self):
+        self.env = {**self.env, "GF_LIVE_DAILY_LIMIT": "2"}
+        for _ in range(2):
+            cid = self.post().json()["cid"]
+            self.client.post("/api/voice-live/stop", json={"cid": cid}, headers=ORIGIN)
+        limited = self.post()
+        self.assertEqual(limited.status_code, 429)
+        self.assertIn("Limite diário", limited.json()["error"])
+        self.assertEqual(len(self.seen), 2)
 
     def test_missing_key_invalid_offer_and_provider_failure(self):
         self.env = {}
