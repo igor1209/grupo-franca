@@ -6,7 +6,7 @@ import {ContactNotes,whatsappLink} from './Sections';
 import {SecretNote} from './SecretNote';
 import {can,ORIGIN,type Action,type Lead,type State} from './types';
 
-const FACTS:Record<string,string>={company:'Empresa',activity:'Atividade',difficulty:'Dificuldade',process:'Processo atual',interest:'Interesse',decision_role:'Papel na decisão',timing:'Prazo',next_action:'Próxima ação'};
+export const FACTS:Record<string,string>={company:'Empresa',activity:'Atividade',difficulty:'Dificuldade',process:'Processo atual',interest:'Interesse',decision_role:'Papel na decisão',timing:'Prazo',next_action:'Próxima ação'};
 
 function Row({label,children}:{label:string;children:React.ReactNode}){
   return <div className="panel-row"><span className="panel-label">{label}</span><span className="panel-value">{children}</span></div>;
