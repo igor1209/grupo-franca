@@ -279,3 +279,13 @@ it("conecta o Google só pela Agenda, sem token manual em Integrações", () => 
   expect(screen.queryByRole("button", { name: "Preparar autorização Google" })).toBeNull();
   expect(screen.getByText(/Agenda → Configurações/)).toBeTruthy();
 });
+
+it("busca de contatos fica à vista e o filtro Sem responsável encontra contatos sem dono", () => {
+  const state = fixture();
+  render(<Contacts state={state} act={vi.fn(async () => ({ ok: true }))} busy={false} open={() => {}} edit={() => {}} newContact={() => {}} />);
+  const search = screen.getByRole("textbox", { name: "Buscar contato ou empresa…" });
+  expect(search.closest("details")).toBeNull();
+  const select = screen.getByLabelText("Responsável") as HTMLSelectElement;
+  fireEvent.change(select, { target: { value: "Sem responsável" } });
+  expect(screen.queryByText("Nenhum contato neste filtro")).toBeNull();
+});
