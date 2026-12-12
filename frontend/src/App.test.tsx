@@ -46,13 +46,14 @@ it('opens current navigation pages without the removed internal chat',async()=>{
  setup();render(<App/>);await screen.findByRole('heading',{name:'Visão geral'});
  const nav=within(screen.getByRole('navigation',{name:'Menu principal'}));
  expect(nav.queryByRole('button',{name:'Conversas'})).toBeNull();
- for(const label of ['Análise comercial','Contatos','WhatsApp','Funil comercial','Agenda','Equipe']){
+ expect(nav.getByText('Comercial')).toBeTruthy();
+ for(const label of ['Análise comercial','Contatos','Retornos','WhatsApp','Funil comercial','Agenda','Equipe']){
   await userEvent.click(nav.getByRole('button',{name:label}));
   expect(await screen.findByRole('heading',{name:label})).toBeTruthy();
  }
  for(const [group,pages] of [
-  ['Histórico',[['Ligações individuais','Ligações individuais'],['Cadências','Histórico de cadências'],['Retornos','Retornos']]],
-  ['Configuração',[['Agentes de IA','Agentes de IA'],['Fluxo de Cadência','Cadências'],['Blacklist','Não contatar']]],
+  ['Histórico',[['Ligações individuais','Ligações individuais'],['Cadências executadas','Histórico de cadências']]],
+  ['Configuração',[['Agentes de IA','Agentes de IA'],['Cadências','Cadências'],['Não contatar','Não contatar'],['Integrações','Integrações']]],
  ] as const){
   await userEvent.click(nav.getByRole('button',{name:group}));
   expect(nav.getByRole('button',{name:group}).getAttribute('aria-expanded')).toBe('true');
