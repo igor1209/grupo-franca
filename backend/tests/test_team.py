@@ -494,3 +494,20 @@ class LoginLockTests(unittest.TestCase):
             blocked=client.post('/api/auth/login',json={'username':'admin','password':'errada'},headers=headers)
         self.assertEqual(blocked.status_code,429)
         self.assertEqual(blocked.headers['retry-after'],'900')
+
+
+class RetentionTests(unittest.TestCase):
+    def test_prune_removes_only_expired_attempts_and_old_agent_audit(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store=TeamStore(Path(folder)/'x.sqlite3')
+            try:
+                now=time.time()
+                with store.db:
+                    store.db.executemany('INSERT INTO team_auth_attempts VALUES (?,?,?)',[(f'old{i}',1,now-10) for i in range(10000)])
+                    store.db.execute('INSERT INTO team_auth_attempts VALUES (?,?,?)',('live',3,now+600))
+                    store.db.executemany("INSERT INTO gf_agent_audit(agent,action,detail,result,created) VALUES ('a','ler','{}','negado',?)",[('2020-01-01T00:00:00',)]*5000)
+                    store.db.execute("INSERT INTO gf_agent_audit(agent,action,detail,result,created) VALUES ('a','ler','{}','ok','2099-01-01T00:00:00')")
+                store.prune_logs()
+                self.assertEqual([r[0] for r in store.db.execute('SELECT key FROM team_auth_attempts')],['live'])
+                self.assertEqual(store.db.execute('SELECT count(*) FROM gf_agent_audit').fetchone()[0],1)
+            finally: store.db.close()
