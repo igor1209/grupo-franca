@@ -180,10 +180,23 @@ class Vault:
             self.db.execute('DELETE FROM google_states WHERE user_id=?', (uid,))
 
 
+class _Checked(dict):
+    """Teste de conexão: google é por pessoa (este dict); smtp/imap são da empresa (legacy)."""
+    def __init__(self, legacy):
+        super().__init__(); self.legacy = legacy
+    def __setitem__(self, key, value):
+        (super().__setitem__ if key == 'google' else self.legacy.__setitem__)(key, value)
+    def __contains__(self, key):
+        return super().__contains__(key) if key == 'google' else key in self.legacy
+
+
 class UserCredentials(connectors.Credentials):
     def __init__(self, vault, uid, legacy):
         super().__init__()
         self.vault, self.uid, self.legacy = vault, uid, legacy
+        # E-mail e IA automática são da empresa: gravar no legacy, que sobrevive à requisição.
+        self.automation = legacy.automation
+        self.checked = _Checked(legacy.checked)
         self.grant = vault.read('user:'+str(uid))
         self.values = {**vault.app(), 'GF_GOOGLE_REFRESH_TOKEN':self.grant.get('refresh',''), 'GF_GOOGLE_CALENDAR_ID':self.grant.get('calendar','primary')}
         if self.grant.get('checked'): self.checked['google']=self.grant['checked']
@@ -191,6 +204,12 @@ class UserCredentials(connectors.Credentials):
     def get(self, key, fallback=''):
         if key.startswith('GF_GOOGLE_'): return str(self.values.get(key, fallback)).strip()
         return self.legacy.get(key, fallback)
+
+    def configure(self, data):
+        self.legacy.configure(data)
+
+    def forget(self):
+        self.legacy.forget()
 
     def public(self):
         result = self.legacy.public()
