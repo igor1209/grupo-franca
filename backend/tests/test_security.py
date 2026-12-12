@@ -159,11 +159,9 @@ class HTTPSecurityTests(unittest.TestCase):
         for index in range(24):
             response = self.client.post('/api/auth/login', json={
                 'username':f'unknown-{index}','password':'wrong'}, headers=headers)
+            # Usuários diferentes do mesmo IP: o par conta+IP não trava; o limitador de requisições corta depois.
             self.assertEqual(response.status_code, 401)
-            if index < 8:
-                self.assertEqual(response.json()['error'], 'Usuário ou senha inválidos.')
-            else:
-                self.assertIn('tentativas', response.json()['error'])
+            self.assertEqual(response.json()['error'], 'Usuário ou senha inválidos.')
         blocked = self.client.post('/api/auth/login', json={
             'username':'unknown-25','password':'wrong'}, headers=headers)
         self.assertEqual(blocked.status_code, 429)
