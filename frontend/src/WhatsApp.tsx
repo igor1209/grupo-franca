@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {IconPlus as Plus,IconQrcode as QrCode,IconRefresh as RefreshCw,IconDeviceFloppy as Save,IconSend as Send,IconExternalLink as ExternalLink} from '@tabler/icons-react';
-import {Button,Empty,Header,Modal} from './components';
+import {Button,Empty,Header,Modal,useConfirm} from './components';
 import {api,date} from './api';
 import {can,type State} from './types';
 import './whatsapp.css';
@@ -48,7 +48,8 @@ export function WhatsAppIntegration({state}:{state:State}){
  function insert(variable:string){const area=editor.current;const start=area?.selectionStart??body.length,end=area?.selectionEnd??start;const token='{{'+variable+'}}';setBody(body.slice(0,start)+token+body.slice(end));requestAnimationFrame(()=>{area?.focus();area?.setSelectionRange(start+token.length,start+token.length)});}
  async function prepare(){const r=await action('preview',{kind,lead_id:Number(leadId)});if(r){setPreview(r as unknown as Preview);setRequestId(crypto.randomUUID().replaceAll('-',''));}}
  async function send(){if(!preview)return;const r=await action('send',{kind,lead_id:Number(leadId),purpose,confirmed:true,digest:preview.digest,request_id:requestId});if(r){setPreview(null);setNotice(r.status==='sent'?'Mensagem enviada ao WhatsApp. A entrega será atualizada quando houver confirmação.':String(r.error||'Envio ainda sem confirmação. Confira no WhatsApp antes de repetir.'));}}
- return <><Header title="WhatsApp" description="Conexões e mensagens do Grupo França.">{manager&&<Button variant="primary" onClick={()=>setAdding(true)}><Plus size={16}/>Adicionar conexão</Button>}</Header>
+ const [ask,confirmDialog]=useConfirm();
+ return <>{confirmDialog}<Header title="WhatsApp" description="Conexões e mensagens do Grupo França.">{manager&&<Button variant="primary" onClick={()=>setAdding(true)}><Plus size={16}/>Adicionar conexão</Button>}</Header>
   {error&&<p role="alert" className="wa-error">{error}</p>}{notice&&<p role="status" className="wa-notice">{notice}</p>}
   <div className="wa-layout"><aside className="card wa-list"><small>CONEXÕES ({connections.length})</small>{connections.map(c=><button key={c.id} className={'wa-connection '+(selected===c.id?'selected':'')} onClick={()=>pick(c.id)}><b>{c.name}</b><small><i className={c.status==='connected'?'online':''}/>{c.number?'+'+c.number:statuses[c.status]||c.status}</small><small>{c.owner_name}</small></button>)}</aside>
    <section className="card work-pad wa-main">{connection?<><div className="work-title"><div><h2>{connection.name}</h2><small>{connection.owner_name}</small></div><span className={'status '+(connection.status==='connected'?'green':'neutral')}>{statuses[connection.status]||connection.status}</span></div>
@@ -56,7 +57,7 @@ export function WhatsAppIntegration({state}:{state:State}){
     {tab==='connection'&&<><div className="wa-qr-panel">
      {connection.status==='connected'?<><span className="wa-connected">✓</span><h3>WhatsApp conectado</h3><p>+{connection.number}</p><a className="btn" href="https://web.whatsapp.com/" target="_blank" rel="noopener noreferrer">Abrir WhatsApp Web <ExternalLink size={15}/></a></>:<>{manager&&connection.qr&&connection.qr_expires>Date.now()?<img className="wa-qr" src={connection.qr} alt={'QR Code para conectar '+connection.name}/>:<QrCode size={60}/>}<h3>{statuses[connection.status]||'Conectar WhatsApp'}</h3><p>{manager?'No celular, abra WhatsApp → Configurações → Dispositivos conectados → Conectar dispositivo.':'Solicite ao gerente a conexão deste número.'}</p></>}
      {connection.error&&<p role="alert" className="wa-error">{connection.error}</p>}
-    </div>{manager&&<div className="gf-actions"><Button variant="primary" disabled={busy||['starting','authenticated','qr','connected'].includes(connection.status)} onClick={()=>void action('connect')}><RefreshCw size={15}/>Conectar / gerar QR Code</Button>{connection.status!=='disconnected'&&<Button disabled={busy||['starting','authenticated'].includes(connection.status)} onClick={()=>{if(window.confirm('Desconectar este número e encerrar o vínculo com o CRM?'))void action('disconnect')}}>Desconectar</Button>}</div>}
+    </div>{manager&&<div className="gf-actions"><Button variant="primary" disabled={busy||['starting','authenticated','qr','connected'].includes(connection.status)} onClick={()=>void action('connect')}><RefreshCw size={15}/>Conectar / gerar QR Code</Button>{connection.status!=='disconnected'&&<Button disabled={busy||['starting','authenticated'].includes(connection.status)} onClick={async()=>{if(await ask('Desconectar este número e encerrar o vínculo com o CRM?','Desconectar'))void action('disconnect')}}>Desconectar</Button>}</div>}
     {manager&&<label className="wa-owner">Responsável pela conexão<select value={connection.owner_id} disabled={busy} onChange={e=>void action('assign',{owner_id:Number(e.target.value)})}>{state.team?.users.filter(u=>u.active).map(u=><option value={u.id} key={u.id}>{u.name}</option>)}</select></label>}
     <small className="wa-help">As conversas continuam no WhatsApp. Esta conexão não importa o conteúdo das conversas para o painel.</small></>}
     {tab==='messages'&&<><div className="wa-kind-tabs">{(Object.keys(kinds) as Kind[]).map(k=><Button key={k} variant={kind===k?'primary':''} onClick={()=>setKind(k)}>{kinds[k]}</Button>)}</div>

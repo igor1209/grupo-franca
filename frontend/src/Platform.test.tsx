@@ -259,17 +259,15 @@ it("pede confirmação antes de cancelar rascunho e remover resposta aprovada", 
   state.commercial.mail = [{ id: "out1", lead_id: 1, direction: "out", recipient: "ana@example.test", subject: "A", body: "B", mode: "manual", status: "draft", error: "", created: state.now }];
   state.commercial.knowledge = [{ id: 3, question: "Preço?", answer: "Depende do escopo." }];
   const act = vi.fn(async (_data: Record<string, unknown>) => ({ ok: true }));
-  const ask = vi.fn(() => false);
-  vi.stubGlobal("confirm", ask);
   const mail = render(<Integrations {...props()} state={state} act={act} />);
   fireEvent.click(screen.getByRole("button", { name: "Cancelar rascunho" }));
+  expect(screen.getByText(/Ele não será enviado/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
   mail.unmount();
   render(<FrancaAI {...props()} state={state} act={act} />);
   fireEvent.click(screen.getByRole("button", { name: "Remover resposta aprovada" }));
-  expect(ask).toHaveBeenCalledTimes(2);
   expect(act.mock.calls.some(([d]) => d.action === "gf_mail_cancel" || d.remove)).toBe(false);
-  ask.mockReturnValue(true);
-  fireEvent.click(screen.getByRole("button", { name: "Remover resposta aprovada" }));
+  fireEvent.click(screen.getByRole("button", { name: "Remover" }));
   await waitFor(() => expect(act).toHaveBeenCalledWith({ action: "gf_knowledge", remove: 3 }));
 });
 it("conecta o Google só pela Agenda, sem token manual em Integrações", () => {

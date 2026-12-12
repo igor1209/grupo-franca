@@ -1,4 +1,4 @@
-import {useEffect,useRef,type ReactNode} from 'react';
+import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {IconArrowUpRight as ArrowUpRight,IconPlus as Plus,IconSearch as Search,IconX as X,IconLoader2 as LoaderCircle} from '@tabler/icons-react';
 import type {Lead,State} from './types';
 import {initials} from './api';
@@ -43,3 +43,11 @@ export function Brand({className=""}:{className?:string}) {
 const TEMPERATURE:Record<string,string>={frio:'sky',morno:'yellow',quente:'orange'};
 /** Chance of closing, from how much the contact told Luiza; nothing while we know nothing. */
 export function Temperature({value}:{value:string}){return TEMPERATURE[value]?<span className={'status '+TEMPERATURE[value]}><i/>{value[0].toUpperCase()+value.slice(1)}</span>:null}
+/** Confirmação única do app para ações sem volta: mesma janela, "Voltar" e botão vermelho com o verbo da ação. */
+export function useConfirm(){
+ const [ask,setAsk]=useState<{text:string;label:string;resolve:(ok:boolean)=>void}|null>(null);
+ const confirm=(text:string,label:string)=>new Promise<boolean>(resolve=>setAsk({text,label,resolve}));
+ const finish=(ok:boolean)=>{ask?.resolve(ok);setAsk(null);};
+ const dialog=ask&&<Modal title="Confirmar ação" description={ask.text} close={()=>finish(false)}><div className="modal-actions"><Button onClick={()=>finish(false)}>Voltar</Button><Button variant="danger" onClick={()=>finish(true)}>{ask.label}</Button></div></Modal>;
+ return [confirm,dialog] as const;
+}

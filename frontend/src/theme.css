@@ -374,3 +374,7 @@ html[data-theme="dark"] .startup .btn { height: 32px; border-radius: var(--gf-r-
 
 /* Foco de teclado sempre visível, 2 px, contraste ≥ 7:1 (WCAG 2.4.7). */
 :focus-visible { outline: 2px solid var(--gf-accent-text); outline-offset: 2px; }
+
+/* Ação destrutiva em texto (Excluir, Não contatar): vermelho legível, sem caixa; a confirmação usa .btn.danger. */
+.app-shell .btn.danger-text { color: var(--tag-red); border-color: transparent; }
+.app-shell .btn.danger-text:hover:not(:disabled) { background: var(--tag-red-bg); border-color: transparent; }
