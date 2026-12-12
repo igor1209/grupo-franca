@@ -110,12 +110,20 @@ def event(action, outcome, request, user_id=None):
     }, separators=(",", ":")))
 
 
+_ALERTS = {}
+
+
 def recent_alerts(path=None, hours=24, now=None):
     """Falhas de acesso recentes para o aviso do gerente; None quando não houve nenhuma."""
     path = Path(path or SECURITY_LOG.handlers[0].baseFilename)
     since = (now or datetime.now(timezone.utc)).timestamp() - hours * 3600
     counts, last = {}, None
     try:
+        # O painel do gerente pede isto a cada atualização: sem mudança no log (nem no minuto), reaproveita.
+        info = path.stat()
+        key = (str(path), info.st_mtime_ns, info.st_size, hours, int(since // 60))
+        if key in _ALERTS:
+            return _ALERTS[key]
         # shortcut: lê só o arquivo atual (2 MB); se o log girar no meio do dia, perde a parte antiga.
         lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
@@ -130,7 +138,10 @@ def recent_alerts(path=None, hours=24, now=None):
         action = "mfa" if item["action"].startswith("mfa") else item["action"]
         counts[action] = counts.get(action, 0) + 1
         last = max(last or item["at"], item["at"])
-    return {"hours": hours, "counts": counts, "total": sum(counts.values()), "last": last} if counts else None
+    result = {"hours": hours, "counts": counts, "total": sum(counts.values()), "last": last} if counts else None
+    _ALERTS.clear()
+    _ALERTS[key] = result
+    return result
 
 
 def due_alert(path, state, now=None, limit=10, hours=1, cooldown_hours=6):
