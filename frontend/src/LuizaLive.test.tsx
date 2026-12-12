@@ -49,3 +49,10 @@ it('explica por que o botão está desativado enquanto verifica a configuração
   expect((screen.getByRole('button',{name:'Iniciar conversa com a Luiza'}) as HTMLButtonElement).disabled).toBe(true);
   expect(screen.getByText('Verificando configuração…')).toBeTruthy();
 });
+
+it('estado da conversa é anunciado, o cronômetro não',()=>{
+ render(<LuizaLive keyStatus="configurada"/>);
+ const timer=screen.getByText(/decorridos/);
+ expect(timer.getAttribute('role')).toBe('timer');
+ expect(timer.closest('[role=status]')).toBeNull();
+});

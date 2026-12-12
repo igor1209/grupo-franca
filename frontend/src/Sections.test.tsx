@@ -14,3 +14,9 @@ it('guarda o rascunho das notas ao trocar de contato e devolve ao voltar',async(
  view.rerender(<ContactNotes key={1} lead={lead(1,'antiga')} act={act} busy={false}/>);
  expect((screen.getByLabelText('Notas internas') as HTMLTextAreaElement).value).toBe('rascunho da Ana');
 });
+it('salvar a ficha confirma o sucesso',async()=>{
+ const act=vi.fn(async()=>({ok:true}));
+ render(<ContactNotes lead={lead(3,'')} act={act} busy={false}/>);
+ fireEvent.click(screen.getByRole('button',{name:'Salvar ficha'}));
+ await vi.waitFor(()=>expect(act).toHaveBeenCalledWith(expect.objectContaining({action:'notes',id:3}),'Ficha salva.'));
+});

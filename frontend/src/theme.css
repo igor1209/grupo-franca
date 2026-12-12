@@ -378,3 +378,14 @@ html[data-theme="dark"] .startup .btn { height: 32px; border-radius: var(--gf-r-
 /* Ação destrutiva em texto (Excluir, Não contatar): vermelho legível, sem caixa; a confirmação usa .btn.danger. */
 .app-shell .btn.danger-text { color: var(--tag-red); border-color: transparent; }
 .app-shell .btn.danger-text:hover:not(:disabled) { background: var(--tag-red-bg); border-color: transparent; }
+
+/* Aviso como popover: anula o centro automático do navegador e mantém a posição do rodapé. */
+.toast[popover] { top: auto; right: auto; margin: 0; overflow: visible; }
+
+/* "Pular para o conteúdo": invisível até receber foco do teclado (WCAG 2.4.1). */
+.skip-link { position: absolute; left: 8px; top: -48px; z-index: 300; background: var(--gf-accent); color: #fff; padding: 8px 12px; border-radius: var(--gf-r-sm); }
+.skip-link:focus { top: 8px; }
+main:focus { outline: none; }
+@media (max-width: 760px) { .sidebar:not(.mobile-open) { visibility: hidden; transition: transform .2s, visibility .2s; } }
+.session-notice { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 200; background: var(--gf-surface-2); border: 1px solid var(--gf-line-strong); border-left: 3px solid var(--tag-orange); color: var(--gf-text); padding: 10px 14px; border-radius: var(--gf-r-sm); margin: 0; }
+.side-panel h2:focus { outline: none; }

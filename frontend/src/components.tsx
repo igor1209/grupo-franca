@@ -1,8 +1,8 @@
-import {useEffect,useRef,useState,type ReactNode} from 'react';
-import {IconArrowUpRight as ArrowUpRight,IconPlus as Plus,IconSearch as Search,IconX as X,IconLoader2 as LoaderCircle} from '@tabler/icons-react';
+import {Component,useEffect,useId,useRef,useState,type ButtonHTMLAttributes,type ReactNode} from 'react';
+import {IconArrowUpRight as ArrowUpRight,IconPlus as Plus,IconSearch as Search,IconX as X,IconLoader2 as LoaderCircle,IconAlertCircle as AlertCircle,IconCircleCheck as CheckCircle2} from '@tabler/icons-react';
 import type {Lead,State} from './types';
 import {initials} from './api';
-export function Button({children,onClick,variant='',disabled=false,type='button',title}:{children:ReactNode;onClick?:()=>void;variant?:string;disabled?:boolean;type?:'button'|'submit';title?:string}){return <button title={title} type={type} className={'btn '+variant} onClick={onClick} disabled={disabled}>{children}</button>}
+export function Button({children,onClick,variant='',disabled=false,type='button',title,...aria}:{children:ReactNode;onClick?:()=>void;variant?:string;disabled?:boolean;type?:'button'|'submit';title?:string}&Pick<ButtonHTMLAttributes<HTMLButtonElement>,'aria-expanded'|'aria-label'|'aria-pressed'|'aria-current'>){return <button title={title} type={type} className={'btn '+variant} onClick={onClick} disabled={disabled} {...aria}>{children}</button>}
 export function Header({title,description,children}:{title:string;description:string;children?:ReactNode}){return <div className="page-heading"><div><h1>{title}</h1><p>{description}</p></div><div className="heading-actions">{children}</div></div>}
 export function NewButton({onClick}:{onClick:()=>void}){return <Button variant="primary" onClick={onClick}><Plus size={17}/>Novo contato</Button>}
 /** Rosca de uma escala de cores com o total no centro e a legenda ao lado (como o gráfico do painel do Twenty). */
@@ -25,8 +25,12 @@ export function Phase({lead,state}:{lead:Lead;state:State}){return <><span class
 export function Avatar({name,color=''}:{name:string;color?:string}){return <span className={'avatar '+color}>{initials(name)}</span>}
 export function MiniTable({leads,state,open}:{leads:Lead[];state:State;open:(id:number)=>void}){return leads.length?<div className="table-wrap"><table><thead><tr><th>Contato / empresa</th><th>Etapa</th><th></th></tr></thead><tbody>{leads.map(l=><tr key={l.id}><td><div className="person"><Avatar name={l.company||l.name}/><div><b>{l.company||l.name}</b><small>{l.name||l.contact||'Contato cadastrado'}</small></div></div></td><td><Phase lead={l} state={state}/></td><td><Button variant="icon" title="Abrir contato" onClick={()=>open(l.id)}><ArrowUpRight size={17}/></Button></td></tr>)}</tbody></table></div>:<Empty title="Seu próximo cliente começa aqui" description="Cadastre um contato e acompanhe cada oportunidade."/>}
 export function Modal({title,description,children,close,busy=false}:{title:string;description?:string;children:ReactNode;close:()=>void;busy?:boolean}){
- const ref=useRef<HTMLDialogElement>(null);useEffect(()=>{ref.current?.showModal();return()=>ref.current?.close()},[]);
- return <dialog ref={ref} onCancel={e=>{e.preventDefault();if(!busy)close()}} onClick={e=>{if(e.target===ref.current&&!busy)close()}}><div className="modal-head"><div><h2>{title}</h2>{description&&<p>{description}</p>}</div><Button variant="icon" title="Fechar" disabled={busy} onClick={close}><X size={20}/></Button></div>{children}</dialog>
+ const ref=useRef<HTMLDialogElement>(null),heading=useId();
+ useEffect(()=>{ref.current?.showModal();
+  // Foco no primeiro campo, não no X de fechar.
+  ref.current?.querySelector<HTMLElement>('input:not([type=hidden]),select,textarea')?.focus();
+  return()=>ref.current?.close()},[]);
+ return <dialog ref={ref} aria-labelledby={heading} onCancel={e=>{e.preventDefault();if(!busy)close()}} onClick={e=>{if(e.target===ref.current&&!busy)close()}}><div className="modal-head"><div><h2 id={heading}>{title}</h2>{description&&<p>{description}</p>}</div><Button variant="icon" title="Fechar" disabled={busy} onClick={close}><X size={20}/></Button></div>{children}</dialog>
 }
 export function Loading(){return <div className="loading"><LoaderCircle className="spin"/><span>Carregando…</span></div>}
 export function Brand({className=""}:{className?:string}) {
@@ -50,4 +54,17 @@ export function useConfirm(){
  const finish=(ok:boolean)=>{ask?.resolve(ok);setAsk(null);};
  const dialog=ask&&<Modal title="Confirmar ação" description={ask.text} close={()=>finish(false)}><div className="modal-actions"><Button onClick={()=>finish(false)}>Voltar</Button><Button variant="danger" onClick={()=>finish(true)}>{ask.label}</Button></div></Modal>;
  return [confirm,dialog] as const;
+}
+/** Aviso no rodapé. Usa popover para ficar na camada de cima, visível mesmo com uma janela aberta. Erro não some sozinho. */
+export function Toast({toast,close}:{toast:{text:string;error:boolean};close:()=>void}){
+ const ref=useRef<HTMLDivElement&{showPopover?:()=>void}>(null);
+ useEffect(()=>{const el=ref.current;if(!el)return;if(!el.showPopover){el.removeAttribute('popover');return;}try{el.showPopover();}catch{/* já aberto */}},[toast]);
+ useEffect(()=>{if(toast.error)return;const timer=setTimeout(close,5000);return()=>clearTimeout(timer);},[toast,close]);
+ return <div ref={ref} popover="manual" className={'toast '+(toast.error?'error':'')} role={toast.error?'alert':'status'}>{toast.error?<AlertCircle size={18}/>:<CheckCircle2 size={18}/>}<span>{toast.text}</span><button aria-label="Fechar aviso" onClick={close}>×</button></div>;
+}
+/** Erro inesperado numa tela: mostra aviso com recarregar em vez de deixar a página em branco. */
+export class ErrorBoundary extends Component<{children:ReactNode},{failed:boolean}>{
+ state={failed:false};
+ static getDerivedStateFromError(){return {failed:true};}
+ render(){return this.state.failed?<div className="startup" role="alert"><p>Algo deu errado nesta tela.</p><Button onClick={()=>location.reload()}>Recarregar</Button></div>:this.props.children;}
 }

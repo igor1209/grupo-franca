@@ -159,6 +159,8 @@ export type Page =
   | "mail";
 export type Action = (
   data: Record<string, unknown>,
+  /** Mensagem de sucesso mostrada ao concluir (sem ela, só erros aparecem). */
+  ok?: string,
 ) => Promise<Record<string, unknown> | null>;
 
 export interface User {

@@ -30,7 +30,7 @@ it('personal busy periods have no edit or cancel controls',async()=>{
 });
 it('requires review before creating and syncing a selected lead',async()=>{
  const {act}=mount([]);await waitFor(()=>expect((screen.getByRole('button',{name:'Criar reunião'}) as HTMLButtonElement).disabled).toBe(false));
- fireEvent.click(screen.getByRole('button',{name:'Agendar 4 de novembro de 2030 às 09:00'}));fireEvent.change(screen.getByLabelText('Contato'),{target:{value:'1'}});
+ expect(screen.getByRole('button',{name:'Agendar 4 de novembro de 2030 às 09:00'}).getAttribute('tabindex')).toBe('-1');fireEvent.click(screen.getByRole('button',{name:'Agendar 4 de novembro de 2030 às 09:00'}));fireEvent.change(screen.getByLabelText('Contato'),{target:{value:'1'}});
  fireEvent.click(screen.getByRole('button',{name:'Revisar reunião'}));expect(act).not.toHaveBeenCalled();fireEvent.click(screen.getByRole('button',{name:'Salvar e sincronizar'}));
  await waitFor(()=>expect(act).toHaveBeenCalledWith({action:'gf_calendar_save',id:1,start:'2030-11-04T09:00',attendee:'ana@example.test',sync:true}));
 });
