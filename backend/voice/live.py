@@ -116,6 +116,8 @@ LIVE_VOICES = {"bossa", "tempo", "marin"}
 MAX_SESSION_SECONDS = 900
 MAX_SDP_CHARS = 60_000
 _ACTIVE = {}
+# Sessões iniciadas por usuário no dia (cada sessão é paga). shortcut: em memória, zera ao reiniciar; se precisar de auditoria, gravar no banco.
+_DAILY = {}
 
 LUIZA = """
 IDENTIDADE: você é a Luiza, assistente virtual comercial do Grupo França (Luiza, com Z). Ao se apresentar,
@@ -427,6 +429,9 @@ def install(app, path, token, http_factory=None):
             if lead_id:
                 check_lead(path(), approved, lead_id)
             delegate = delegate_model(env) if lead_id else None
+            day = (approved["id"], time.strftime("%Y-%m-%d"))
+            if _DAILY.get(day, 0) >= int(env.get("GF_LIVE_DAILY_LIMIT") or 20):
+                return fail(ValueError("Limite diário de conversas com a Luiza atingido. Tente amanhã ou fale com o gerente."), 429)
             now = time.monotonic()
             if (_ACTIVE and now - _ACTIVE["at"] < MAX_SESSION_SECONDS):
                 raise ValueError("Já existe um teste de voz em andamento. Encerre-o primeiro.")
@@ -441,6 +446,7 @@ def install(app, path, token, http_factory=None):
             except Exception:
                 _ACTIVE.clear()
                 raise
+            _DAILY[day] = _DAILY.get(day, 0) + 1
             AUDIO_LOG.info("live session started cid=%s model=%s voice=%s tools=%s", cid, model, voice, bool(delegate))
             tools = bool(delegate and session_id)
             if tools:
