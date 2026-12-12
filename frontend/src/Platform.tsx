@@ -14,7 +14,7 @@ import {
   Temperature,
   useConfirm,
 } from "./components";
-import { csv, date, plural } from "./api";
+import { csv, date, json, plural } from "./api";
 import "./platform.css";
 import {VoiceSelection} from "./Voice";
 
@@ -1659,18 +1659,7 @@ export function FrancaAI({ state, act, busy, notify }: Props) {
               disabled={busy}
               onClick={async () => {
                 const result = await act({ action: "gf_ai_export" });
-                if (result) {
-                  const url = URL.createObjectURL(
-                    new Blob([JSON.stringify(result, null, 2)], {
-                      type: "application/json",
-                    }),
-                  );
-                  const a = document.createElement("a");
-                  a.href = url;
-                  a.download = "franca-ia-modelo-base.json";
-                  a.click();
-                  setTimeout(() => URL.revokeObjectURL(url), 1000);
-                }
+                if (result) json("franca-ia-modelo-base.json", result);
               }}
             >
               Exportar modelo e base

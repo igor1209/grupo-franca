@@ -1,5 +1,5 @@
 import {Component,useEffect,useId,useRef,useState,type ButtonHTMLAttributes,type ReactNode} from 'react';
-import {IconArrowUpRight as ArrowUpRight,IconPlus as Plus,IconSearch as Search,IconX as X,IconLoader2 as LoaderCircle,IconAlertCircle as AlertCircle,IconCircleCheck as CheckCircle2} from '@tabler/icons-react';
+import {IconPlus as Plus,IconSearch as Search,IconX as X,IconLoader2 as LoaderCircle,IconAlertCircle as AlertCircle,IconCircleCheck as CheckCircle2} from '@tabler/icons-react';
 import type {Lead,State} from './types';
 import {initials} from './api';
 export function Button({children,onClick,variant='',disabled=false,type='button',title,...aria}:{children:ReactNode;onClick?:()=>void;variant?:string;disabled?:boolean;type?:'button'|'submit';title?:string}&Pick<ButtonHTMLAttributes<HTMLButtonElement>,'aria-expanded'|'aria-label'|'aria-pressed'|'aria-current'>){return <button title={title} type={type} className={'btn '+variant} onClick={onClick} disabled={disabled} {...aria}>{children}</button>}
@@ -24,7 +24,6 @@ export function Empty({title,description,children}:{title:string;description:str
 export function SearchBox({value,onChange,placeholder='Buscar contato ou empresa…'}:{value:string;onChange:(v:string)=>void;placeholder?:string}){return <label className="search"><Search size={17}/><input aria-label={placeholder} value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder}/></label>}
 export function Phase({lead,state}:{lead:Lead;state:State}){return <><span className={'status '+(lead.blocked?'red':lead.paused?'amber':lead.phase==='booked'?'green':lead.phase==='opening'?'neutral':'blue')}><i/>{lead.blocked?'Não contatar':lead.paused?'Pausado':state.phases[lead.phase]||lead.phase}</span><Temperature value={state.lead_temperature?.[lead.id]??''}/></>}
 export function Avatar({name,color=''}:{name:string;color?:string}){return <span className={'avatar '+color}>{initials(name)}</span>}
-export function MiniTable({leads,state,open}:{leads:Lead[];state:State;open:(id:number)=>void}){return leads.length?<div className="table-wrap"><table><thead><tr><th>Contato / empresa</th><th>Etapa</th><th></th></tr></thead><tbody>{leads.map(l=><tr key={l.id}><td><div className="person"><Avatar name={l.company||l.name}/><div><b>{l.company||l.name}</b><small>{l.name||l.contact||'Contato cadastrado'}</small></div></div></td><td><Phase lead={l} state={state}/></td><td><Button variant="icon" title="Abrir contato" onClick={()=>open(l.id)}><ArrowUpRight size={17}/></Button></td></tr>)}</tbody></table></div>:<Empty title="Seu próximo cliente começa aqui" description="Cadastre um contato e acompanhe cada oportunidade."/>}
 export function Modal({title,description,children,close,busy=false}:{title:string;description?:string;children:ReactNode;close:()=>void;busy?:boolean}){
  const ref=useRef<HTMLDialogElement>(null),heading=useId();
  useEffect(()=>{ref.current?.showModal();
