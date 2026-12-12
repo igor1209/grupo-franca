@@ -12,7 +12,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 import pyotp
 
-from backend import main
+from backend import main, mfa
 from backend.security import RateLimiter, event, SECURITY_LOG
 from backend.team import TeamStore, password_hash, verify_password
 
@@ -310,6 +310,27 @@ class HTTPSecurityTests(unittest.TestCase):
             with self.assertLogs('grupo_franca.security') as logs:
                 self.assertEqual(self.client.post('/api/auth/mfa-confirm',json={'code':'000000'},headers=headers).status_code,400)
             self.assertIn('"action":"mfa-confirm","outcome":"denied"',logs.output[-1])
+
+    def test_mfa_reset_locks_after_repeated_wrong_codes(self):
+        """Senha vazada não pode ser usada para chutar códigos no reset do MFA sem trava."""
+        mfa_key=base64.urlsafe_b64encode(bytes(range(32))).decode()
+        headers={'X-SDR-Token':self.token}
+        password='Safe.Seller.Password.2030'
+        with patch.dict(os.environ,{'GF_SECURITY_MFA_KEY':mfa_key}):
+            store=TeamStore(self.base/'sdr.sqlite3')
+            with store.db:
+                store.db.execute("INSERT INTO team_users(name,username,password,role,permissions,created) VALUES ('Ana','ana',?,'seller','[]',0)",
+                                 (password_hash(password),))
+            store.db.close()
+            self.client.post('/api/auth/login',json={'username':'ana','password':password},headers=headers)
+            secret=self.client.post('/api/auth/mfa-start',json={},headers=headers).json()['secret']
+            codes=self.client.post('/api/auth/mfa-confirm',json={'code':pyotp.TOTP(secret).now()},headers=headers).json()['recovery_codes']
+            for _ in range(mfa.USER_FAILURES):
+                wrong=self.client.post('/api/auth/mfa-reset',json={'current_password':password,'code':'x'*20},headers=headers)
+                self.assertEqual(wrong.status_code,400)
+            blocked=self.client.post('/api/auth/mfa-reset',json={'current_password':password,'code':codes[0]},headers=headers)
+            self.assertEqual(blocked.status_code,400)
+            self.assertIn('Muitas tentativas',blocked.json()['error'])
 
     def test_manager_resets_a_seller_authenticator_with_audit(self):
         """Vendedor sem celular e sem códigos: o gerente zera o autenticador e ele cadastra outro."""
