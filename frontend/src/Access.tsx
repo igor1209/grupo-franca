@@ -13,7 +13,7 @@ export function Access({
 }) {
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
-    [mfa, setMfa] = useState<{setup:boolean;secret?:string;codes?:string[]}|null>(
+    [mfa, setMfa] = useState<{setup:boolean;secret?:string;qr?:string;codes?:string[]}|null>(
       session.mfa_pending?{setup:Boolean(session.mfa_setup)}:null),
     [kept, setKept] = useState(false),
     [copied, setCopied] = useState(false);
@@ -45,8 +45,8 @@ export function Access({
   async function startMfa(){
     setError("");setBusy(true);
     try{
-      const result=await api<{secret:string}>("/api/auth/mfa-start",{});
-      setMfa({setup:true,secret:result.secret});
+      const result=await api<{secret:string;qr?:string}>("/api/auth/mfa-start",{});
+      setMfa({setup:true,secret:result.secret,qr:result.qr});
     }catch(e){setError(e instanceof Error?e.message:"Não foi possível preparar o autenticador.");}
     finally{setBusy(false);}
   }
@@ -93,7 +93,7 @@ export function Access({
             <Button variant="primary full-width" disabled={!kept} onClick={async()=>onReady(await connect())}>Guardei os códigos; continuar</Button>
           </> : <>
             {mfa.setup && !mfa.secret && <Button variant="primary full-width" disabled={busy} onClick={startMfa}>Preparar aplicativo autenticador</Button>}
-            {mfa.secret && <p>Adicione uma conta no aplicativo autenticador com a chave: <code>{mfa.secret}</code>. Não compartilhe essa chave.</p>}
+            {mfa.secret && <>{mfa.qr&&<img className="mfa-qr" src={mfa.qr} alt="QR code para o aplicativo autenticador" width={180} height={180}/>}<p>Leia o QR code com o aplicativo autenticador ou digite a chave: <code>{mfa.secret}</code>. Não compartilhe essa chave.</p></>}
             {(!mfa.setup || mfa.secret) && <form onSubmit={verifyMfa}>
               <label>Código do autenticador{!mfa.setup && " ou código de recuperação"}
                 <input name="code" required autoComplete="one-time-code" maxLength={64} autoFocus />

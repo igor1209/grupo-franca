@@ -204,6 +204,8 @@ class HTTPSecurityTests(unittest.TestCase):
             started=self.client.post('/api/auth/mfa-start',json={},headers=headers)
             self.assertEqual(started.status_code,200)
             secret=started.json()['secret']
+            self.assertTrue(started.json()['qr'].startswith('data:image/svg+xml;base64,'))
+            self.assertIn(b'<svg',base64.b64decode(started.json()['qr'].split(',',1)[1]))
             code=pyotp.TOTP(secret).now()
             enrolled=self.client.post('/api/auth/mfa-confirm',json={'code':code},headers=headers)
             self.assertEqual(enrolled.status_code,200,enrolled.text)
