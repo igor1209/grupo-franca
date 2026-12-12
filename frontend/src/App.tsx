@@ -23,7 +23,7 @@ const menu:readonly [Screen,string,TablerIcon][]=[
   ['whatsapp','WhatsApp',MessageSquare],
   ['agenda','Agenda',CalendarDays],
 ];
-const titles:Partial<Record<Screen,string>>={approvals:'Aprovações',history_calls:'Ligações individuais',history_cadences:'Histórico de cadências',returns:'Retornos',settings:'Assistente',cadences:'Fluxo de cadência',blocked:'Blacklist',team:'Equipe'};
+const titles:Partial<Record<Screen,string>>={approvals:'Aprovações',history_calls:'Ligações individuais',history_cadences:'Histórico de cadências',returns:'Retornos',settings:'Agentes de IA',cadences:'Fluxo de cadência',blocked:'Blacklist',team:'Equipe'};
 export default function App(){
   const [session,setSession]=useState<Session|null>(null),[state,setState]=useState<State|null>(null);
   const [page,setPage]=useState<Screen>('dashboard'),[busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -85,7 +85,7 @@ export default function App(){
           {historyOpen&&<div className="nav-submenu" id="history-menu">{([['history_calls','Ligações individuais'],['history_cadences','Cadências'],['returns','Retornos']] as const).map(([key,label])=><button key={key} disabled={busy} className={page===key?'active':''} onClick={()=>navigate(key)}>{label}</button>)}</div>}
         </div>
         {manager&&<div className="nav-group"><button className={activeSettings?'group-selected':''} aria-expanded={settingsOpen} aria-controls="settings-menu" onClick={()=>setSettingsOpen(v=>!v)}><Bot size={18}/><span>Configuração</span><ChevronDown size={14} className={settingsOpen?'chevron-open':''}/></button>
-          {settingsOpen&&<div className="nav-submenu" id="settings-menu">{([['settings','Assistente'],['cadences','Fluxo de Cadência'],['blocked','Blacklist']] as const).map(([key,label])=><button key={key} disabled={busy} className={page===key?'active':''} onClick={()=>navigate(key)}>{label}</button>)}</div>}
+          {settingsOpen&&<div className="nav-submenu" id="settings-menu">{([['settings','Agentes de IA'],['cadences','Fluxo de Cadência'],['blocked','Blacklist']] as const).map(([key,label])=><button key={key} disabled={busy} className={page===key?'active':''} onClick={()=>navigate(key)}>{label}</button>)}</div>}
         </div>}
         {manager&&<span className="nav-label">Gestão</span>}
         {manager&&<button disabled={busy} className={page==='team'?'active':''} onClick={()=>navigate('team')}><BarChart3 size={18}/><span>Equipe</span></button>}
