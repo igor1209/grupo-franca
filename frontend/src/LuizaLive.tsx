@@ -28,9 +28,9 @@ export function LuizaLive({keyStatus,leads=[]}:{keyStatus:'configurada'|'ausente
     {keyStatus==='verificando'&&<p role="status">Verificando configuração…</p>}
     {keyStatus==='ausente'&&<p role="alert">A conversa por voz não está disponível no momento. Fale com o administrador do sistema.</p>}
     {leads.length>0&&<label>Contato para a Luiza qualificar (opcional)<select value={leadId} disabled={active} onChange={e=>setLeadId(e.target.value)}><option value="">Nenhum: só conversar</option>{leads.map(l=><option key={l.id} value={l.id}>{l.company||l.name}</option>)}</select></label>}
-    <p role="status">{status} · {elapsed}s decorridos</p>
-    {latency!==null&&<p aria-label="Latência aproximada">Última resposta: ≈ {latency} ms após sua fala (medida no navegador)</p>}
-    {heard&&<p aria-label="Última fala reconhecida">Você disse: {heard}</p>}
+    <p><span role="status">{status}</span> · <span role="timer">{elapsed}s decorridos</span></p>
+    {latency!==null&&<p>Última resposta: ≈ {latency} ms após sua fala (medida no navegador)</p>}
+    {heard&&<p>Você disse: {heard}</p>}
     <div className="gf-actions">
       <button className="btn" disabled={active||keyStatus!=="configurada"} onClick={start}>Iniciar conversa com a Luiza</button>
       {blocked&&<button className="btn primary" onClick={()=>void session.current?.unlockAudio().catch(()=>undefined)}>Liberar áudio</button>}

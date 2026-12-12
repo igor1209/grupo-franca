@@ -19,7 +19,7 @@ export function CadenceHistory({state,open}:{state:State;open:(id:number)=>void}
 }
 export function Returns({state,open}:{state:State;open:(id:number)=>void}){
   const rows=state.leads.filter(l=>l.followup&&!l.blocked).sort((a,b)=>a.followup.localeCompare(b.followup));
-  return <><Header title="Retornos" description="Acompanhamentos programados."/><section className="card work-pad">{rows.map(l=><div className="channel-contact" key={l.id}><span><b>{l.name||l.company}</b><small>{date(l.followup)} · {l.followup<=state.now?'Pendente':'Programado'}</small></span><Button onClick={()=>open(l.id)}>Ver ficha</Button></div>)}{!rows.length&&<Empty title="Nenhum retorno programado" description="Programe o próximo contato na ficha do lead."/>}</section></>;
+  return <><Header title="Retornos" description="Acompanhamentos programados."/><section className="card work-pad">{rows.map(l=><div className="channel-contact" key={l.id}><span><b>{l.name||l.company}</b><small>{date(l.followup)} · {l.followup<=state.now?'Pendente':'Programado'}</small></span><Button aria-label={'Ver ficha de '+(l.name||l.company)} onClick={()=>open(l.id)}>Ver ficha</Button></div>)}{!rows.length&&<Empty title="Nenhum retorno programado" description="Programe o próximo contato na ficha do lead."/>}</section></>;
 }
 // Rascunho de nota não salva, por contato: sobrevive à troca de contato até salvar ou recarregar a página.
 const noteDrafts=new Map<number,string>();
