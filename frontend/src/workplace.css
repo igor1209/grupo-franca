@@ -750,10 +750,6 @@ dialog .work-permissions label{
   .page-heading{
     gap: 12px;
   }}
-.sidebar nav button.active svg,
-[data-theme="dark"] .sidebar nav button.active svg{
-  color: rgba(20,115,230,.28) !important;
-}
 .contact-filters{
   padding: 15px 18px;
   border-bottom: 1px solid var(--gf-control);
