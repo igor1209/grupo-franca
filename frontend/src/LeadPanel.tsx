@@ -32,7 +32,7 @@ export function LeadPanel({lead,state,manager,act,busy,edit,remove,block,close}:
         <Row label="Etapa"><span className="status neutral" data-tone={lead.blocked?'lost':stage}>{stageLabel}</span></Row>
         <Row label="Temperatura"><Temperature value={state.lead_temperature?.[lead.id]??''}/>{!state.lead_temperature?.[lead.id]&&'—'}</Row>
       </section>
-      {luiza&&<section><h3>Luiza (voz)</h3>
+      {luiza&&<section><h3>Luiza (voz) <span className="status neutral">IA</span></h3><p><small>Inferido pela Luiza na ligação. Confirme com o cliente.</small></p>
         {luiza.facts.map(f=><Row key={f.field} label={FACTS[f.field]||f.field}>{f.value}</Row>)}
         {luiza.notes.map((n,i)=><p key={i}><small>{date(n.created)}</small> {n.text}</p>)}
       </section>}
@@ -40,7 +40,7 @@ export function LeadPanel({lead,state,manager,act,busy,edit,remove,block,close}:
       <div className="gf-actions">
         {link&&<a className="btn primary" href={link} target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>}
         {can(state,'edit')&&<Button onClick={()=>edit(lead)}>Editar cadastro</Button>}
-        {!lead.blocked&&can(state,'message')&&<Button disabled={busy} onClick={()=>void act({action:'pause',id:lead.id})}>{lead.paused?'Retomar SDR':'Pausar SDR'}</Button>}
+        {!lead.blocked&&can(state,'message')&&<Button disabled={busy} onClick={()=>void act({action:'pause',id:lead.id})}>{lead.paused?'Retomar IA':'Pausar IA'}</Button>}
         {!lead.blocked&&can(state,'edit')&&<Button variant="danger-text" disabled={busy} onClick={()=>block(lead)}>Não contatar</Button>}
         {manager&&<Button disabled={busy} onClick={async()=>{const data=await act({action:'gf_lead_export',id:lead.id});if(data)json(`contato-${lead.id}-dados.json`,data);}}>Exportar dados</Button>}
         {manager&&<Button variant="danger-text" onClick={()=>remove(lead)}>Excluir contato</Button>}

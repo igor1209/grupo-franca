@@ -159,14 +159,14 @@ it('tranca a nota confidencial ao sair e quando a sessão expira',async()=>{
  await userEvent.click(screen.getByRole('button',{name:'Sair'}));
  await waitFor(()=>expect(lock).toHaveBeenCalled());
 });
-it('ficha do contato: Não contatar só depois da confirmação e Pausar SDR',async()=>{
+it('ficha do contato: Não contatar só depois da confirmação e Pausar IA',async()=>{
  const {calls}=setup();render(<App/>);await screen.findByRole('heading',{name:'Visão geral'});
  await userEvent.click(screen.getByRole('button',{name:'Novo contato'}));
  await userEvent.type(screen.getByLabelText('Nome',{exact:true}),'Ana');
  await userEvent.type(screen.getByLabelText('Telefone / contato'),'11987654321');
  await userEvent.click(screen.getByRole('button',{name:'Salvar contato'}));
  await screen.findByRole('heading',{name:'Ana'});
- await userEvent.click(screen.getByRole('button',{name:'Pausar SDR'}));
+ await userEvent.click(screen.getByRole('button',{name:'Pausar IA'}));
  await waitFor(()=>expect(calls.filter(c=>c.action==='pause')).toEqual([{action:'pause',id:1}]));
  const panel=within(screen.getByRole('complementary',{name:'Ficha do contato'}));
  await userEvent.click(panel.getByRole('button',{name:'Não contatar'}));
@@ -185,7 +185,8 @@ it('ficha do contato mostra o que a Luiza registrou na conversa',async()=>{
  await userEvent.type(screen.getByLabelText('Telefone / contato'),'11987654321');
  await userEvent.click(screen.getByRole('button',{name:'Salvar contato'}));
  const panel=within(await screen.findByRole('complementary',{name:'Ficha do contato'}));
- expect(panel.getByRole('heading',{name:'Luiza (voz)'})).toBeTruthy();
+ expect(panel.getByRole('heading',{name:'Luiza (voz) IA'})).toBeTruthy();
+ expect(panel.getByText('Inferido pela Luiza na ligação. Confirme com o cliente.')).toBeTruthy();
  expect(panel.getByText('Dificuldade')).toBeTruthy();
  expect(panel.getByText('Pouca indicação')).toBeTruthy();
  expect(panel.getByText(/lead frio/)).toBeTruthy();
