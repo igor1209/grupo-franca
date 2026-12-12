@@ -22,17 +22,23 @@ it('mostra mensagem clara quando a rede falha',async()=>{
   await expect(api('/api/state')).rejects.toThrow('Sem conexão com o servidor. Verifique se o sistema está em execução e tente novamente.');
 });
 
-it('repete a ação quando o servidor responde 409 (operação em andamento) e conclui',async()=>{
+it('repete a ação quando o servidor responde 503 (operação em andamento) e conclui',async()=>{
   const fetchMock=vi.fn()
-    .mockResolvedValueOnce({status:409,ok:false,json:async()=>({error:'Há uma operação em andamento. Aguarde.'})})
+    .mockResolvedValueOnce({status:503,ok:false,json:async()=>({error:'Há uma operação em andamento. Aguarde.'})})
     .mockResolvedValueOnce({status:200,ok:true,json:async()=>({ok:true})});
   vi.stubGlobal('fetch',fetchMock);
   await expect(api('/api/action',{action:'gf_metrics'})).resolves.toEqual({ok:true});
   expect(fetchMock).toHaveBeenCalledTimes(2);
 });
-it('desiste depois de 3 tentativas seguidas com 409',async()=>{
-  const fetchMock=vi.fn(async()=>({status:409,ok:false,json:async()=>({error:'Há uma operação em andamento. Aguarde.'})}));
+it('desiste depois de 3 tentativas seguidas com 503',async()=>{
+  const fetchMock=vi.fn(async()=>({status:503,ok:false,json:async()=>({error:'Há uma operação em andamento. Aguarde.'})}));
   vi.stubGlobal('fetch',fetchMock);
   await expect(api('/api/action',{action:'gf_metrics'})).rejects.toThrow('operação em andamento');
   expect(fetchMock).toHaveBeenCalledTimes(3);
+});
+it('409 é conflito real (ex.: duplicado): não repete',async()=>{
+  const fetchMock=vi.fn(async()=>({status:409,ok:false,json:async()=>({error:'Contato duplicado.'})}));
+  vi.stubGlobal('fetch',fetchMock);
+  await expect(api('/api/action',{action:'create'})).rejects.toThrow('duplicado');
+  expect(fetchMock).toHaveBeenCalledTimes(1);
 });
