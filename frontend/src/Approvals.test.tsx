@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import {afterEach,expect,it,vi} from 'vitest';
+import {beforeAll,afterEach,expect,it,vi} from 'vitest';
 import {cleanup,render,screen,within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {Approvals} from './Approvals';
 import type {Proposal,State} from './types';
 
+beforeAll(()=>{HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','')};HTMLDialogElement.prototype.close=function(){this.removeAttribute('open')}});
 afterEach(cleanup);
 
 const base: Proposal = {
@@ -24,7 +25,7 @@ it('shows the proposal with evidence and lets the manager approve it', async () 
   await userEvent.click(screen.getByRole('button', {name: 'Aprovar'}));
   expect(act).not.toHaveBeenCalled();
   expect(screen.getByText(/Mudar a temperatura oficial de Quente para Morno\?/)).toBeTruthy();
-  await userEvent.click(screen.getByRole('button', {name: 'Confirmar aprovação'}));
+  await userEvent.click(screen.getByRole('button', {name: 'Aprovar temperatura'}));
   expect(act).toHaveBeenCalledWith({action: 'gf_proposal_approve', proposal: 7, motivo: ''});
   expect(await screen.findByText('Temperatura de Empresa Exemplo atualizada para Morno.')).toBeTruthy();
 });

@@ -12,6 +12,7 @@ import {
   NewButton,
   SearchBox,
   Temperature,
+  useConfirm,
 } from "./components";
 import { csv, date } from "./api";
 import "./platform.css";
@@ -993,8 +994,10 @@ export function Integrations({ state, act, busy, notify }: Props) {
           : `${result.added} mensagem(ns) recebida(s); ${result.ignored} ignorada(s).`,
       );
   }
+  const [ask, confirmDialog] = useConfirm();
   return (
     <>
+      {confirmDialog}
       <Header
         title="Canais e conexões"
         description="E-mail real, atendimento assistido ou automático e agenda com autorização própria."
@@ -1359,8 +1362,8 @@ export function Integrations({ state, act, busy, notify }: Props) {
                       <Button
                         disabled={busy}
                         onClick={() => {
-                          if (window.confirm("Cancelar este rascunho de e-mail? Ele não será enviado."))
-                            void act({ action: "gf_mail_cancel", mail: letter.id });
+                          void ask("Cancelar este rascunho de e-mail? Ele não será enviado.", "Cancelar rascunho")
+                            .then((ok) => { if (ok) void act({ action: "gf_mail_cancel", mail: letter.id }); });
                         }}
                       >
                         Cancelar rascunho
@@ -1541,8 +1544,10 @@ export function FrancaAI({ state, act, busy, notify }: Props) {
     [test, setTest] = useState<Record<string, unknown> | null>(null),
     [question, setQuestion] = useState(""),
     [answer, setAnswer] = useState("");
+  const [ask, confirmDialog] = useConfirm();
   return (
     <>
+      {confirmDialog}
       <Header
         title="França IA"
         description="Inteligência comercial local, treinada com exemplos aprovados e respostas controladas pelo Grupo França."
@@ -1743,8 +1748,8 @@ export function FrancaAI({ state, act, busy, notify }: Props) {
                 title="Remover resposta aprovada"
                 disabled={busy}
                 onClick={() => {
-                  if (window.confirm(`Remover a resposta aprovada "${item.question}"? A França IA deixa de usá-la.`))
-                    void act({ action: "gf_knowledge", remove: item.id });
+                  void ask(`Remover a resposta aprovada "${item.question}"? A França IA deixa de usá-la.`, "Remover")
+                    .then((ok) => { if (ok) void act({ action: "gf_knowledge", remove: item.id }); });
                 }}
               >
                 <Trash2 size={15} />

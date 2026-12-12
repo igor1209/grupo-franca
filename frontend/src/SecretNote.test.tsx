@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { SecretNote } from "./SecretNote";
 import { lock } from "./secretNotes";
 import type { Lead, State } from "./types";
 
+beforeAll(()=>{HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','')};HTMLDialogElement.prototype.close=function(){this.removeAttribute('open')}});
 afterEach(() => { cleanup(); lock(); });
 const lead = { id: 7 } as Lead;
 const state = (role: string, extra = {}) => ({ user: { role }, ...extra }) as unknown as State;
@@ -40,6 +41,6 @@ it("avisa que apagar as notas confidenciais não tem volta", () => {
   fireEvent.click(screen.getByText("Esqueci a frase"));
   expect(screen.getByText(/não pode ser desfeit/)).toBeTruthy();
   fireEvent.click(screen.getByText("Voltar"));
-  expect(screen.queryByText("Apagar todas as notas confidenciais")).toBeNull();
+  expect(screen.queryByText(/não pode ser desfeit/)).toBeNull();
   expect(act).not.toHaveBeenCalled();
 });

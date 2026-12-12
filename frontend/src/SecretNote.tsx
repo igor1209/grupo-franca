@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { IconLock as Lock } from "@tabler/icons-react";
-import { Button } from "./components";
+import { Button, useConfirm } from "./components";
 import { createVault, currentKey, lock, noteAad, open, seal, supported, unlock } from "./secretNotes";
 import type { Action, Lead, State } from "./types";
 
@@ -9,7 +9,8 @@ export function SecretNote({ lead, state, act, busy }: { lead: Lead; state: Stat
   const vault = state.secret_vault, sealed = state.secret_notes?.[lead.id] ?? "";
   const manager = state.user?.role === "manager";
   const [key, setKey] = useState(currentKey()), [text, setText] = useState<string | null>(null);
-  const [error, setError] = useState(""), [working, setWorking] = useState(false), [forget, setForget] = useState(false);
+  const [error, setError] = useState(""), [working, setWorking] = useState(false);
+  const [ask, confirmDialog] = useConfirm();
   useEffect(() => {
     if (!key) return setText(null);
     if (!sealed) return setText("");
@@ -52,10 +53,10 @@ export function SecretNote({ lead, state, act, busy }: { lead: Lead; state: Stat
     <p>{sealed ? "Existe uma nota confidencial." : "Sem nota confidencial."} Digite a frase secreta para ler ou escrever.</p>
     <label>Frase secreta<input name="phrase" type="password" required maxLength={200} autoComplete="current-password"/></label>
     <div className="modal-actions"><Button type="submit" disabled={disabled}>{working ? "Abrindo…" : "Desbloquear"}</Button></div>
-    {manager && (forget
-      ? <div role="alert"><p>Isso apaga as notas confidenciais de todos os contatos e não pode ser desfeito. Só continue se ninguém da equipe lembrar a frase.</p>
-          <div className="modal-actions"><Button onClick={() => setForget(false)}>Voltar</Button><Button variant="danger-text" disabled={disabled} onClick={async () => { if (await act({ action: "gf_secret_reset", confirm: true })) setForget(false); }}>Apagar todas as notas confidenciais</Button></div></div>
-      : <Button variant="text" onClick={() => setForget(true)}>Esqueci a frase</Button>)}
+    {manager && <Button variant="text" disabled={disabled} onClick={async () => {
+      if (await ask("Apagar as notas confidenciais de todos os contatos? Isso não pode ser desfeito. Só continue se ninguém da equipe lembrar a frase.", "Apagar notas"))
+        await act({ action: "gf_secret_reset", confirm: true });
+    }}>Esqueci a frase</Button>}
   </form>;
   else body = <form onSubmit={save}>
     <label>Texto (cifrado no seu navegador)<textarea value={text ?? ""} disabled={text === null} onChange={(e) => setText(e.target.value)} maxLength={20000} rows={4}/></label>
@@ -64,5 +65,5 @@ export function SecretNote({ lead, state, act, busy }: { lead: Lead; state: Stat
       <Button type="submit" variant="primary" disabled={disabled || text === null}>Salvar nota confidencial</Button>
     </div>
   </form>;
-  return <section aria-label="Nota confidencial"><h3><Lock size={14}/> Nota confidencial</h3>{body}{error && <p role="alert">{error}</p>}</section>;
+  return <section aria-label="Nota confidencial"><h3><Lock size={14}/> Nota confidencial</h3>{body}{error && <p role="alert">{error}</p>}{confirmDialog}</section>;
 }
