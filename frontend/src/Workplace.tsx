@@ -221,6 +221,7 @@ export function SalesPipeline({
           </select>
         )}
       </div>
+      <p className="board-hint">Deslize para ver todas as etapas. Arraste o cartão ou use “Mover” para trocar de etapa.</p>
       <div className="sales-board">
         {Object.entries(labels).map(([key, label], index) => {
           const leads = rows.filter((l) => stageOf(state, l) === key);
