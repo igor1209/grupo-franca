@@ -51,6 +51,17 @@ class TeamAPITests(unittest.TestCase):
         self.assertEqual(self.state(self.manager)['config']['provider'],'França IA')
         guest.close()
 
+    def test_seller_mail_is_not_pushed_out_by_other_portfolios(self):
+        from backend.team import TeamStore
+        store=TeamStore(main.DB)
+        row="INSERT INTO gf_mail(lead_id,direction,recipient,subject,body,mode,status,external_id,created,updated) VALUES (?,'out','x@example.test',?,'x','manual','draft',?,?,?)"
+        try:
+            with store.db:
+                store.db.execute(row,(self.la,'Meu','m0','2020-01-01','2020-01-01'))
+                for i in range(310): store.db.execute(row,(self.lb,'x',f'b{i}','2030-01-01','2030-01-01'))
+        finally: store.db.close()
+        self.assertIn('Meu',[m['subject'] for m in self.state(self.ana)['commercial']['mail']])
+
     def test_seller_sees_only_whether_automatic_ai_is_on(self):
         connections=self.state(self.ana)['commercial']['connections']
         self.assertEqual(connections['automation'],{'enabled':False})
