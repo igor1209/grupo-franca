@@ -497,7 +497,12 @@ class TeamStore(GrowthStore):
         ids = self.visible_ids(user)
         leads = [l for l in self.leads() if l['id'] in ids]
         assignments = {str(r['lead_id']):r['user_id'] for r in self.db.execute('SELECT * FROM team_assignments') if r['lead_id'] in ids}
-        return {'stages':{str(l['id']):self.stage(l) for l in leads},'stage_labels':STAGES,
+        # Mesma regra de stage(), numa consulta só (antes: 2 por contato).
+        rows = {r[0]:(r[1],r[2]) for r in self.db.execute('SELECT l.id,p.outcome,s.stage FROM leads l LEFT JOIN gf_profiles p ON p.lead_id=l.id LEFT JOIN team_stages s ON s.lead_id=l.id')}
+        def stage(lid):
+            outcome, saved = rows.get(lid, (None, None))
+            return outcome if outcome in ('won','lost') else saved or 'new'
+        return {'stages':{str(l['id']):stage(l['id']) for l in leads},'stage_labels':STAGES,
                 'assignments':assignments,'permission_labels':PERMISSIONS,
                 'users':self.users() if user['role']=='manager' else [user]}
 

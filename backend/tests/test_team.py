@@ -75,6 +75,21 @@ class TeamAPITests(unittest.TestCase):
             self.state(self.ana)
         self.assertEqual(set(seen),{'thread'})
 
+    def test_state_query_count_does_not_grow_with_contacts(self):
+        from backend.team import TeamStore, scoped_state
+        def count(store):
+            seen=[]; store.db.set_trace_callback(seen.append)
+            try: scoped_state(store,store.db.execute("SELECT * FROM team_users WHERE role='manager'").fetchone() and {**dict(store.db.execute("SELECT * FROM team_users WHERE role='manager'").fetchone()),'permissions':{}})
+            finally: store.db.set_trace_callback(None)
+            return len(seen)
+        store=TeamStore(main.DB)
+        try:
+            before=count(store)
+            for i in range(200): store.create(f'C{i}','',f'c{i}@example.test')
+            after=count(store)
+        finally: store.db.close()
+        self.assertLess(after-before,20)
+
     def test_seller_sees_only_whether_automatic_ai_is_on(self):
         connections=self.state(self.ana)['commercial']['connections']
         self.assertEqual(connections['automation'],{'enabled':False})
