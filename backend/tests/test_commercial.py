@@ -66,6 +66,18 @@ class CommercialTests(unittest.TestCase):
         self.assertEqual(preview['rows'][0]['status'], 'invalid')
         self.assertEqual(self.run_action('gf_import_commit', batch=preview['batch'])['created'], 1)
 
+    def test_duplicate_check_does_not_query_once_per_contact(self):
+        for i in range(200):
+            self.store.create(f'Contato {i}','',f'+55119{i:08d}','Outbound','B2B')
+        queries=[]
+        self.store.db.set_trace_callback(queries.append)
+        try:
+            self.assertIsNotNone(self.store.duplicate({'contact':'+5511900000150'}))
+            self.assertIsNone(self.store.duplicate({'contact':'+5511999999999'}))
+        finally:
+            self.store.db.set_trace_callback(None)
+        self.assertLess(len(queries),10)
+
     def test_import_rechecks_duplicates_created_after_preview(self):
         preview = self.run_action('gf_import_preview', csv='Nome,E-mail\nBia,bia@example.test')
         self.run_action('gf_profile', name='Bia já cadastrada', email='bia@example.test')
