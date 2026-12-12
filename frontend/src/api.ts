@@ -108,3 +108,5 @@ export function initials(value: string) {
       .toUpperCase() || "GF"
   );
 }
+/** "1 contato" / "3 contatos" (em vez de "contato(s)"). */
+export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;

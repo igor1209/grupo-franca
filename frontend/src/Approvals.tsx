@@ -1,6 +1,6 @@
 import {useState} from 'react';
 import {Button,Empty,Header,useConfirm} from './components';
-import {date} from './api';
+import {date,plural} from './api';
 import {type Action,type Proposal,type State} from './types';
 import {FACTS} from './LeadPanel';
 
@@ -21,7 +21,7 @@ export function Approvals({state, act, busy}: {state: State; act: Action; busy: 
 
   return (
     <>
-      <Header title="Aprovações" description={`${pending} proposta(s) de temperatura aguardando sua decisão. Nada muda no CRM sem sua aprovação.`} />
+      <Header title="Aprovações" description={`${plural(pending,'proposta','propostas')} de temperatura aguardando sua decisão. Nada muda no CRM sem sua aprovação.`} />
       {confirmDialog}
       <section className="card work-pad">
         {done && <p role="status">{done}</p>}

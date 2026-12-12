@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import {IconPlus as Plus,IconTrash as Trash2,IconCheck as Check,IconClock as Clock3,IconMessageCircle as MessageSquare,IconClipboardList as ClipboardList,IconSitemap as Workflow,IconArrowUpRight as ArrowUpRight,IconDeviceFloppy as Save} from '@tabler/icons-react';
 import type { State, Action, Step } from "./types";
 import { Avatar, Button, Empty, Header, Modal, Phase } from "./components";
-import { date } from "./api";
+import { date, plural } from "./api";
 const kinds = {
   task: "Tarefa manual",
   message: "Mensagem manual",
@@ -161,7 +161,7 @@ export function Cadences({
         <section>
           <div className="section-title">
             <h2>Em andamento</h2>
-            <span>{runs.length} contatos</span>
+            <span>{plural(runs.length, "contato", "contatos")}</span>
           </div>
           {runs.length ? (
             runs.map((r) => {

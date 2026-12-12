@@ -14,7 +14,7 @@ import {
   Temperature,
   useConfirm,
 } from "./components";
-import { csv, date } from "./api";
+import { csv, date, plural } from "./api";
 import "./platform.css";
 import {VoiceSelection} from "./Voice";
 
@@ -429,7 +429,7 @@ function Importer({
                 });
                 if (result) {
                   notify?.(
-                    `${result.created} contato(s) importado(s); ${result.skipped} ignorado(s).`,
+                    `${plural(Number(result.created), "contato importado", "contatos importados")}; ${plural(Number(result.skipped), "ignorado", "ignorados")}.`,
                   );
                   close();
                 }
@@ -691,7 +691,7 @@ export function Contacts({
           />
         )}
         <div className="pagination">
-          <small>{rows.length} contato(s)</small>
+          <small>{plural(rows.length, "contato", "contatos")}</small>
           <div>
             <Button disabled={!safePage} onClick={() => setPage(safePage - 1)}>
               Anterior
@@ -894,7 +894,7 @@ export function Growth({ state, act, busy }: Props) {
             <section className="card gf-pad">
               <h2>Conversão entre contatos abordados</h2>
               <p>
-                {report.approached} contato(s) tiveram envio aceito no período.
+                {report.approached === 1 ? "1 contato teve" : `${report.approached} contatos tiveram`} envio aceito no período.
               </p>
               {(
                 [
@@ -938,7 +938,7 @@ export function Growth({ state, act, busy }: Props) {
               {!Object.keys(report.daily).length && (
                 <p>Sem atividade real no período.</p>
               )}
-              <p>{report.failures} envio(s) com falha ou resultado incerto.</p>
+              <p>{plural(report.failures, "envio", "envios")} com falha ou resultado incerto.</p>
             </section>
           </div>
           <p className="data-note">
@@ -1002,7 +1002,7 @@ export function Integrations({ state, act, busy, notify }: Props) {
           ? result.reset
             ? "O identificador da caixa mudou. Recepção reiniciada a partir das próximas mensagens."
             : "Recepção iniciada. A próxima atualização buscará apenas mensagens novas."
-          : `${result.added} mensagem(ns) recebida(s); ${result.ignored} ignorada(s).`,
+          : `${plural(Number(result.added), "mensagem recebida", "mensagens recebidas")}; ${plural(Number(result.ignored), "ignorada", "ignoradas")}.`,
       );
   }
   const [ask, confirmDialog] = useConfirm();
@@ -1693,7 +1693,7 @@ export function FrancaAI({ state, act, busy, notify }: Props) {
             {data.model
               ? "Modelo v" + data.model.id + " · " + date(data.model.created)
               : "Modelo inicial com exemplos de partida."}{" "}
-            · {data.examples.length} exemplo(s) adicional(is) listado(s).
+            · {plural(data.examples.length, "exemplo adicional listado", "exemplos adicionais listados")}.
           </p>
           {data.model && (
             <details>

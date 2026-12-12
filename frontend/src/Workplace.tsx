@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import {IconArrowUpRight as ArrowUpRight,IconChartBar as BarChart3,IconCalendarCheck as CalendarCheck,IconGripVertical as GripVertical,IconPlus as Plus,IconTarget as Target,IconUsers as Users} from '@tabler/icons-react';
-import { api, csv, date } from "./api";
+import { api, csv, date, plural } from "./api";
 import { LuizaFunnel } from "./LuizaFunnel";
 import { Avatar, Button, Donut, Empty, Header, Modal, NewButton, Temperature, useConfirm } from "./components";
 const DONUT_COLORS = ["var(--tag-gray)", "var(--tag-sky)", "var(--tag-purple)", "var(--tag-turquoise)", "var(--tag-yellow)", "var(--tag-green)", "var(--tag-red)"];
@@ -665,7 +665,7 @@ export function Management({ state, act: run, busy }: Props) {
             />
           </div>
           <div className="toolbar work-filter">
-            <span>{selectedVisible.length} contato(s) selecionado(s)</span>
+            <span>{plural(selectedVisible.length, "contato selecionado", "contatos selecionados")}</span>
             <select aria-label="Responsável do lote" value={batchOwner} disabled={busy} onChange={e=>setBatchOwner(e.target.value)}>
               <option value="">Escolha o responsável</option>
               {state.team?.users.filter(u=>u.active).map(u=><option key={u.id} value={u.id}>{u.name}</option>)}
