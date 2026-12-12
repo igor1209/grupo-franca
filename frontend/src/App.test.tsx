@@ -235,3 +235,13 @@ it('explica quando a sessão expira',async()=>{
  await act(async()=>{window.dispatchEvent(new Event('gf-session-expired'))});
  expect(await screen.findByText('Sua sessão expirou. Entre de novo.')).toBeTruthy();
 });
+
+it('ficha do contato recebe o foco ao abrir',async()=>{
+ setup();render(<App/>);await screen.findByRole('heading',{name:'Visão geral'});
+ await userEvent.click(screen.getByRole('button',{name:'Novo contato'}));
+ await userEvent.type(screen.getByLabelText('Nome',{exact:true}),'Ana');
+ await userEvent.type(screen.getByLabelText('Telefone / contato'),'11987654321');
+ await userEvent.click(screen.getByRole('button',{name:'Salvar contato'}));
+ const panel=await screen.findByRole('complementary',{name:'Ficha do contato'});
+ await waitFor(()=>expect(panel.contains(document.activeElement)).toBe(true));
+});
