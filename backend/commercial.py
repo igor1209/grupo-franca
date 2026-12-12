@@ -61,12 +61,14 @@ class WorkspaceStore(Store):
         CREATE UNIQUE INDEX IF NOT EXISTS uq_run_active ON cadence_runs(lead_id) WHERE status='active';
         """)
 
-    def workspace(self):
+    def workspace(self, ids=None):
+        # ids: carteira do vendedor; filtra antes do LIMIT (senão os registros dos outros empurram os dele para fora).
+        scope = None if ids is None else json.dumps(sorted(ids))
         return {
             'meta': {str(r['lead_id']): dict(r) for r in self.db.execute('SELECT * FROM lead_meta')},
             'cadences': [dict(r) for r in self.db.execute('SELECT * FROM cadences ORDER BY id DESC')],
             'runs': [dict(r) for r in self.db.execute('SELECT * FROM cadence_runs ORDER BY due')],
-            'history': [dict(r) for r in self.db.execute("SELECT m.*,l.name,l.company,l.contact FROM messages m JOIN leads l ON l.id=m.lead_id ORDER BY m.id DESC LIMIT 2000")],
+            'history': [dict(r) for r in self.db.execute("SELECT m.*,l.name,l.company,l.contact FROM messages m JOIN leads l ON l.id=m.lead_id WHERE ?1 IS NULL OR m.lead_id IN (SELECT value FROM json_each(?1)) ORDER BY m.id DESC LIMIT 2000", (scope,))],
             'usage': [dict(r) for r in self.db.execute('SELECT * FROM usage ORDER BY id DESC LIMIT 1000')],
         }
 
@@ -564,12 +566,13 @@ class GrowthStore(WorkspaceStore):
                 errors.append(str(exc))
         return {'updated': updated, 'errors': errors}
 
-    def snapshot(self):
+    def snapshot(self, ids=None):
+        scope = None if ids is None else json.dumps(sorted(ids))  # carteira do vendedor, filtrada antes do LIMIT
         model = self.db.execute('SELECT id,created,evaluation FROM gf_models ORDER BY id DESC LIMIT 1').fetchone()
         return {'profiles': {str(r['lead_id']): dict(r) for r in self.db.execute('SELECT * FROM gf_profiles')},
                 'real_lead_ids': [r[0] for r in self.db.execute("SELECT lead_id FROM gf_ready UNION SELECT lead_id FROM gf_mail WHERE direction='in' OR status IN ('sent','unknown','sending')")],
-                'mail': [dict(r) for r in self.db.execute('SELECT id,lead_id,direction,recipient,subject,body,mode,status,error,external_id,created,updated FROM gf_mail ORDER BY created DESC,id DESC LIMIT 300')],
-                'calendar': [dict(r) for r in self.db.execute('SELECT * FROM gf_calendar ORDER BY meeting_id DESC LIMIT 500')],
+                'mail': [dict(r) for r in self.db.execute('SELECT id,lead_id,direction,recipient,subject,body,mode,status,error,external_id,created,updated FROM gf_mail WHERE ?1 IS NULL OR lead_id IN (SELECT value FROM json_each(?1)) ORDER BY created DESC,id DESC LIMIT 300', (scope,))],
+                'calendar': [dict(r) for r in self.db.execute('SELECT * FROM gf_calendar WHERE ?1 IS NULL OR meeting_id IN (SELECT id FROM meetings WHERE lead_id IN (SELECT value FROM json_each(?1))) ORDER BY meeting_id DESC LIMIT 500', (scope,))],
                 'knowledge': [dict(r) for r in self.db.execute('SELECT * FROM gf_knowledge WHERE active=1')],
                 'examples': [dict(r) for r in self.db.execute('SELECT * FROM gf_examples ORDER BY id DESC LIMIT 200')],
                 'model': dict(model) if model else None, 'connections': self.credentials.public()}

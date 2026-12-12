@@ -602,12 +602,13 @@ def authorize(store,user,data):
 
 def scoped_state(store,user):
     ids=store.visible_ids(user)
-    workspace=store.workspace()
+    scope=None if user['role']=='manager' else ids
+    workspace=store.workspace(scope)
     workspace['meta']={k:v for k,v in workspace['meta'].items() if int(k) in ids}
     workspace['history']=[r for r in workspace['history'] if r['lead_id'] in ids]
     workspace['runs']=[r for r in workspace['runs'] if r['lead_id'] in ids]
     if user['role']!='manager': workspace['usage']=[]
-    commercial=store.snapshot()
+    commercial=store.snapshot(scope)
     commercial['profiles']={k:v for k,v in commercial['profiles'].items() if int(k) in ids}
     commercial['real_lead_ids']=[i for i in commercial['real_lead_ids'] if i in ids]
     commercial['mail']=[m for m in commercial['mail'] if m['lead_id'] in ids]
