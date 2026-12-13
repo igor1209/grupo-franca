@@ -359,3 +359,16 @@ it("ações de cada linha de Contatos têm nome acessível com o contato", () =>
   expect(screen.getAllByRole("button", { name: "Editar contato Empresa" })).toHaveLength(1);
   expect(screen.getAllByRole("button", { name: "Abrir ficha de Empresa" })).toHaveLength(1);
 });
+it("busca encontra texto das notas e Limpar filtros restaura a lista", () => {
+  const state = fixture();
+  state.leads[0].notes = "Pesquisa: atende só pelo Instagram";
+  render(<Contacts {...props()} state={state} act={vi.fn()} />);
+  const search = screen.getByRole("textbox", { name: "Buscar contato ou empresa…" });
+  fireEvent.change(search, { target: { value: "instagram" } });
+  expect(screen.queryByText("Nenhum contato neste filtro")).toBeNull();
+  fireEvent.change(search, { target: { value: "zzz" } });
+  fireEvent.change(screen.getByLabelText("Retorno"), { target: { value: "overdue" } });
+  fireEvent.click(screen.getByRole("button", { name: "Limpar filtros" }));
+  expect(screen.queryByText("Nenhum contato neste filtro")).toBeNull();
+  expect((screen.getByLabelText("Retorno") as HTMLSelectElement).value).toBe("");
+});

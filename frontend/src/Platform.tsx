@@ -491,7 +491,7 @@ export function Contacts({
       (!origin || lead.origin === origin) &&
       (!stage || commercialStage(state,lead) === stage) &&
       matchFollowup(lead, state.now, followup) &&
-      `${lead.name} ${lead.company} ${lead.contact} ${p.email || ""} ${meta?.tags || ""}`
+      `${lead.name} ${lead.company} ${lead.contact} ${p.email || ""} ${meta?.tags || ""} ${lead.notes}`
         .toLowerCase()
         .includes(query.toLowerCase())
     );
@@ -704,8 +704,14 @@ export function Contacts({
         ) : (
           <Empty
             title="Nenhum contato neste filtro"
-            description="Cadastre um contato, importe uma lista ou ajuste os filtros."
-          />
+            description={blocked ? "Nenhum contato pediu para não ser contatado neste filtro." : "Cadastre um contato, importe uma lista ou ajuste os filtros."}
+          >
+            {[query,segment,source,owner,origin,stage,followup].some(Boolean) && (
+              <Button onClick={() => { for (const set of [setQuery,setSegment,setSource,setOwner,setOrigin,setStage,setFollowup]) set(""); setPage(0); }}>
+                Limpar filtros
+              </Button>
+            )}
+          </Empty>
         )}
         <div className="pagination">
           <small>{plural(rows.length, "contato", "contatos")}</small>
