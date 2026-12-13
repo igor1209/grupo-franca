@@ -106,6 +106,12 @@ class MigrationAPITests(unittest.TestCase):
         self.assertEqual(self.post({'action':'notes','id':self.lid,'followup':'2020-01-01T10:00'}).status_code,400)
         self.assertEqual(self.client.get('/api/contact?id=999999',headers=self.headers).status_code,404)
 
+    def test_create_action_rejects_duplicate_and_junk_contact(self):
+        self.assertEqual(self.post({'action':'create','name':'Caio','contact':'(81) 98888-7777'}).status_code,200)
+        self.assertEqual(self.post({'action':'create','name':'Caio 2','contact':'+55 81 98888-7777'}).status_code,409)
+        self.assertEqual(self.post({'action':'create','name':'Lixo','contact':'<script>'}).status_code,400)
+        self.assertEqual(self.post({'action':'create','name':'x'*161}).status_code,400)
+
     def test_overdue_followup_does_not_block_saving_notes(self):
         with closing(sqlite3.connect(main.DB)) as db, db:
             db.execute("UPDATE leads SET followup='2020-01-01T10:00:00' WHERE id=?",(self.lid,))

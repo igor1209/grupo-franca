@@ -11,6 +11,7 @@ from datetime import datetime, timedelta
 from email.policy import default
 
 from . import franca_ai as ai
+from .database import sqlite3
 from .connectors import Credentials, GoogleCalendar, Mail, RemoteError, email_address, mail_body
 from .core import DEFAULTS, PHASES, Provider, Store, TZ, apply_turn, contact_key, norm, now, owner_names, stamp
 
@@ -668,7 +669,11 @@ class CommercialService:
                 self.key = data['key'].strip()
             return ({'ok': True})
         if action == 'create':
-            lid = store.create(*(str(data.get(k, '')).strip() for k in ('name','company','contact')), origin=data.get('origin', 'Outbound'), target=data.get('target', 'Ambos'))
+            # Mesmas regras do cadastro completo: tamanho, contato reconhecível e duplicidade normalizada.
+            row = store.validate_profile({k: data.get(k, '') for k in ('name', 'company', 'contact', 'origin', 'target')})
+            if store.duplicate(row):
+                raise sqlite3.IntegrityError('Contato duplicado.')  # a rota responde 409, como o índice único
+            lid = store.create(row['name'], row['company'], row['contact'], origin=row['origin'], target=row['target'])
             return ({'id': lid})
         lid = int(data.get('id', 0))
         lead = store.lead(lid)
