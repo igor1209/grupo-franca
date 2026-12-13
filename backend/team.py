@@ -205,7 +205,7 @@ class TeamStore(GrowthStore):
         row = self.db.execute('''SELECT u.*,s.mfa_verified FROM team_sessions s JOIN team_users u ON u.id=s.user_id
             WHERE s.token=? AND s.expires>? AND s.idle_expires>? AND u.active=1''',
             (hashed, current, current)).fetchone()
-        if row and mfa.enabled() and not row['mfa_verified']:
+        if row and (mfa.blocked() or (mfa.enabled() and not row['mfa_verified'])):
             return None
         if row and touch:  # atualização automática da tela não conta como uso
             with self.db:
@@ -216,6 +216,8 @@ class TeamStore(GrowthStore):
     def session(self, uid, mfa_verified=False, user_agent=''):
         token = secrets.token_urlsafe(40)
         current = time.time()
+        if mfa.blocked():
+            raise AccessError(mfa.BLOCKED)
         role = self.db.execute('SELECT role FROM team_users WHERE id=? AND active=1',(uid,)).fetchone()
         if not role or (mfa.enabled() and not mfa_verified):
             raise AccessError('Autenticação adicional obrigatória.')
@@ -278,6 +280,8 @@ class TeamStore(GrowthStore):
             self.db.execute('DELETE FROM gf_agent_audit WHERE created<?', (limit,))
 
     def login(self, username, password, remote):
+        if mfa.blocked():
+            raise AccessError(mfa.BLOCKED)
         username = str(username).strip().lower()[:100]
         # Trava o par conta+IP (8 erros) e o IP (30 erros, vários usuários). Não trava a conta sozinha:
         # senão qualquer pessoa da rede bloquearia o gerente errando a senha dele.

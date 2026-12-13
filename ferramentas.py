@@ -419,6 +419,9 @@ def testes(args):
     os.environ["GF_DB_KEY_FILE"] = os.path.join(tempfile.mkdtemp(prefix="gf_db_test_"), "sem-chave")
     import backend.database
     backend.database.DEFAULT_KEY_FILE = backend.database.Path(os.environ["GF_DB_KEY_FILE"])
+    # MFA fail-closed só desligado neste processo de testes (ver backend/tests/conftest.py).
+    import backend.mfa
+    backend.mfa.REQUIRED = False
 
     def offline(event, hook_args):
         if event == "socket.connect":

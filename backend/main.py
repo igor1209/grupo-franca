@@ -255,6 +255,7 @@ def authentication(operation: str, data: dict, request: Request):
             security_event('session_revoke','success',request,user['id'])
             return response
         if operation=='setup':
+            if mfa.blocked(): raise AccessError(mfa.BLOCKED)
             uid=store.setup(data.get('password'))
         elif operation=='login':
             uid=store.login(data.get('username'),data.get('password'),request.client.host if request.client else 'local')
