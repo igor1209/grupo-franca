@@ -35,3 +35,17 @@ it("não mostra motivo da perda em contato aberto", () => {
   renderPanel(lead, state);
   expect(screen.queryByText("Motivo da perda")).toBeNull();
 });
+it("notas e necessidade mantêm as quebras de linha para quem só lê", () => {
+  const { lead, state } = panelFixture({ notes: "a\nb\nc", need: "x\ny" });
+  state.user = { id: 2, name: "V", username: "v", role: "seller", permissions: [], active: 1, target: 0, must_change: 0, created: "" };
+  renderPanel(lead, state);
+  expect(screen.getByText(/a\s+b\s+c/).className).toContain("note-view");
+  expect(screen.getByText(/x\s+y/).className).toContain("note-view");
+});
+it("caixa de notas cresce com o texto", () => {
+  const { lead, state } = panelFixture({ notes: Array.from({ length: 9 }, (_, i) => "linha " + i).join("\n") });
+  renderPanel(lead, state);
+  const box = screen.getByLabelText("Notas internas") as HTMLTextAreaElement;
+  expect(box.rows).toBeGreaterThanOrEqual(10);
+  expect(box.className).toContain("grow");
+});

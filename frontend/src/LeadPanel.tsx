@@ -38,11 +38,13 @@ export function LeadPanel({lead,state,manager,act,busy,edit,remove,block,close}:
         {stage==='lost'&&reason&&<Row label="Motivo da perda"><span className="note-view">{reason}</span></Row>}
         <Row label="Temperatura"><Temperature value={state.lead_temperature?.[lead.id]??''}/>{!state.lead_temperature?.[lead.id]&&'—'}</Row>
       </section>
+      {/* Notas logo abaixo do funil: é o que se lê primeiro ao abrir a ficha. */}
+      {can(state,'edit')?<ContactNotes key={lead.id} lead={lead} act={act} busy={busy}/>:<section><h3>Notas internas</h3><p className="note-view">{lead.notes||'Sem notas.'}</p></section>}
       {luiza&&<section><h3>Luiza (voz) <span className="status neutral">IA</span></h3><p><small>Inferido pela Luiza na ligação. Confirme com o cliente.</small></p>
         {luiza.facts.map(f=><Row key={f.field} label={FACTS[f.field]||f.field}>{f.value}</Row>)}
         {luiza.notes.map((n,i)=><p key={i}><small>{date(n.created)}</small> {n.text}</p>)}
       </section>}
-      <section><h3>Necessidade</h3><p>{lead.need||'Sem necessidade registrada.'}</p>{lead.blocked?<p>Contato em Não contatar.</p>:null}</section>
+      <section><h3>Necessidade</h3><p className="note-view">{lead.need||'Sem necessidade registrada.'}</p>{lead.blocked?<p>Contato em Não contatar.</p>:null}</section>
       <div className="gf-actions">
         {link&&<a className="btn primary" href={link} target="_blank" rel="noopener noreferrer" aria-label="Abrir WhatsApp (abre em nova aba)">Abrir WhatsApp</a>}
         {can(state,'edit')&&<Button onClick={()=>edit(lead)}>Editar cadastro</Button>}
@@ -51,7 +53,6 @@ export function LeadPanel({lead,state,manager,act,busy,edit,remove,block,close}:
         {manager&&<Button disabled={busy} onClick={async()=>{const data=await act({action:'gf_lead_export',id:lead.id});if(data)json(`contato-${lead.id}-dados.json`,data);}}>Exportar dados</Button>}
         {manager&&<Button variant="danger-text" onClick={()=>remove(lead)}>Excluir contato</Button>}
       </div>
-      {can(state,'edit')?<ContactNotes key={lead.id} lead={lead} act={act} busy={busy}/>:<p>{lead.notes||'Sem notas.'}</p>}
       {can(state,'edit')&&<SecretNote key={'s'+lead.id} lead={lead} state={state} act={act} busy={busy}/>}
     </div>
   </aside>;

@@ -243,6 +243,9 @@ html[data-theme="dark"] body {
 .app-shell .panel-body label { display: grid; gap: 6px; font-size: var(--gf-fs-sm); color: var(--gf-text-3); }
 .app-shell .panel-body textarea, .app-shell .panel-body input { width: 100%; }
 .app-shell .panel-body textarea { min-height: 96px; }
+/* Notas de pesquisa têm várias linhas: preservar quebras e deixar a caixa crescer. */
+.app-shell .note-view { white-space: pre-wrap; overflow-wrap: anywhere; }
+.app-shell textarea.grow { field-sizing: content; max-height: 55vh; }
 .app-shell .panel-body form .btn, .app-shell .panel-body form button[type="submit"] { justify-self: start; }
 
 /* ── Janelas (modais): superfície plana de 12 px de raio, fundo escuro sem desfoque ── */
