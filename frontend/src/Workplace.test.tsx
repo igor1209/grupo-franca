@@ -331,3 +331,9 @@ it("pede o motivo antes de mover um cartão para Perdido", async () => {
     expect(act).toHaveBeenCalledWith({ action: "team_move", id: 8, stage: "lost", reason: "Sem orçamento" }),
   );
 });
+it("cartão do funil mostra retorno vencido", () => {
+  const state = fixture();
+  state.leads[0].followup = "2030-10-30T09:00:00";
+  render(<SalesPipeline state={state} act={vi.fn()} busy={false} open={vi.fn()} newContact={vi.fn()} />);
+  expect(screen.getByText("Retorno vencido").className).toContain("overdue");
+});

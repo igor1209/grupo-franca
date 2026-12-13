@@ -4,7 +4,7 @@ import {date,json} from './api';
 import {Button,Temperature} from './components';
 import {ContactNotes,whatsappLink} from './Sections';
 import {SecretNote} from './SecretNote';
-import {can,ORIGIN,type Action,type Lead,type State} from './types';
+import {can,followupStatus,ORIGIN,overdueDays,type Action,type Lead,type State} from './types';
 
 export const FACTS:Record<string,string>={company:'Empresa',activity:'Atividade',difficulty:'Dificuldade',process:'Processo atual',interest:'Interesse',decision_role:'Papel na decisão',timing:'Prazo',next_action:'Próxima ação'};
 
@@ -36,6 +36,7 @@ export function LeadPanel({lead,state,manager,act,busy,edit,remove,block,close}:
       <section><h3>Funil</h3>
         <Row label="Etapa"><span className="status neutral" data-tone={lead.blocked?'lost':stage}>{stageLabel}</span></Row>
         {stage==='lost'&&reason&&<Row label="Motivo da perda"><span className="note-view">{reason}</span></Row>}
+        <Row label="Retorno">{lead.followup?date(lead.followup):'Sem retorno'}{followupStatus(lead,state.now)==='overdue'&&<span className="status red overdue">{(n=>n?`Vencido há ${n} dia${n>1?'s':''}`:'Vencido')(overdueDays(lead,state.now))}</span>}</Row>
         <Row label="Temperatura"><Temperature value={state.lead_temperature?.[lead.id]??''}/>{!state.lead_temperature?.[lead.id]&&'—'}</Row>
       </section>
       {/* Notas logo abaixo do funil: é o que se lê primeiro ao abrir a ficha. */}

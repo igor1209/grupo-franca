@@ -208,3 +208,14 @@ export function commercialStage(state:State,lead:Lead){
 
 /** Origem do contato: o valor gravado continua Inbound/Outbound; a tela mostra em português. */
 export const ORIGIN: Record<string, string> = { Outbound: "Prospecção ativa", Inbound: "Contato recebido" };
+
+/** Situação do retorno, com a mesma regra do backend (vencido = antes de agora). */
+export function followupStatus(lead: Lead, now: string): "none" | "overdue" | "today" | "upcoming" {
+  if (!lead.followup || lead.blocked) return "none";
+  if (lead.followup < now) return "overdue";
+  return lead.followup.slice(0, 10) === now.slice(0, 10) ? "today" : "upcoming";
+}
+/** Dias inteiros desde o retorno vencido. */
+export function overdueDays(lead: Lead, now: string) {
+  return Math.max(0, Math.floor((Date.parse(now) - Date.parse(lead.followup)) / 86400000));
+}

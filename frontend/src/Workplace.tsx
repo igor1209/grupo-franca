@@ -4,7 +4,7 @@ import { api, csv, date, plural } from "./api";
 import { LuizaFunnel } from "./LuizaFunnel";
 import { Avatar, Button, Donut, Empty, Header, LostReason, Modal, NewButton, Temperature, useConfirm } from "./components";
 const DONUT_COLORS = ["var(--tag-gray)", "var(--tag-sky)", "var(--tag-purple)", "var(--tag-turquoise)", "var(--tag-yellow)", "var(--tag-green)", "var(--tag-red)"];
-import { can, commercialStage, type Action, type State, type User } from "./types";
+import { can, commercialStage, followupStatus, type Action, type State, type User } from "./types";
 
 type Props = { state: State; act: Action; busy: boolean };
 const stages: Record<string, string> = {
@@ -295,6 +295,9 @@ export function SalesPipeline({
                       >
                         {l.blocked ? "Não contatar" : "IA pausada"}
                       </span>
+                    )}
+                    {followupStatus(l, state.now) === "overdue" && (
+                      <span className="status red overdue">Retorno vencido</span>
                     )}
                     <Temperature value={state.lead_temperature?.[l.id] ?? ""} />
                     <footer>

@@ -49,3 +49,18 @@ it("caixa de notas cresce com o texto", () => {
   expect(box.rows).toBeGreaterThanOrEqual(10);
   expect(box.className).toContain("grow");
 });
+it("mostra o retorno e destaca o vencido na ficha", () => {
+  const { lead, state } = panelFixture({ followup: "2030-11-08T09:00:00" });
+  renderPanel(lead, state);
+  const badge = screen.getByText(/Vencido há 2 dias/);
+  expect(badge.className).toContain("overdue");
+});
+it("ficha sem retorno diz Sem retorno; bloqueado não mostra vencido", () => {
+  const { lead, state } = panelFixture();
+  renderPanel(lead, state);
+  expect(screen.getByText("Sem retorno")).toBeTruthy();
+  cleanup();
+  const other = panelFixture({ followup: "2030-11-08T09:00:00", blocked: 1 });
+  renderPanel(other.lead, other.state);
+  expect(screen.queryByText(/Vencido/)).toBeNull();
+});
