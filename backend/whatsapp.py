@@ -143,8 +143,9 @@ class Bridge:
                 if abs(time.time()-timestamp)>300:return
                 number=str(data.get('phone',''))
                 matches=[]
-                for lead in store.leads():
-                    if lead['blocked']:continue
+                # Candidatos pelos últimos 8 dígitos do contact_key, no SQL; phone() confirma só esses.
+                candidates=[dict(r) for r in store.db.execute("SELECT * FROM leads WHERE blocked=0 AND length(contact_key)>=8 AND substr(contact_key,-8)=?",(re.sub(r'\D','',number)[-8:],))] if len(re.sub(r'\D','',number))>=8 else []
+                for lead in candidates:
                     try:
                         if phone(lead['contact'])==number:matches.append(lead)
                     except ValueError:pass

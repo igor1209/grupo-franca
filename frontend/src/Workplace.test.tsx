@@ -316,3 +316,35 @@ it("distribuição mostra até 200 contatos e avisa quando a busca não encontra
   fireEvent.change(screen.getByLabelText("Buscar para distribuir"), { target: { value: "zzz" } });
   expect(screen.getByText("Nenhum contato encontrado")).toBeTruthy();
 });
+it("pede o motivo antes de mover um cartão para Perdido", async () => {
+  const state = fixture(),
+    act = vi.fn(async () => ({ ok: true }));
+  render(<SalesPipeline state={state} act={act} busy={false} open={vi.fn()} newContact={vi.fn()} />);
+  fireEvent.change(screen.getByLabelText("Mover Ana"), { target: { value: "lost" } });
+  expect(act).not.toHaveBeenCalled();
+  const dialog = await screen.findByRole("dialog");
+  const save = within(dialog).getByRole("button", { name: "Marcar como perdido" });
+  expect(save).toHaveProperty("disabled", true);
+  fireEvent.change(within(dialog).getByLabelText("Motivo da perda"), { target: { value: "Sem orçamento" } });
+  fireEvent.click(save);
+  await waitFor(() =>
+    expect(act).toHaveBeenCalledWith({ action: "team_move", id: 8, stage: "lost", reason: "Sem orçamento" }),
+  );
+});
+it("cartão do funil mostra retorno vencido", () => {
+  const state = fixture();
+  state.leads[0].followup = "2030-10-30T09:00:00";
+  render(<SalesPipeline state={state} act={vi.fn()} busy={false} open={vi.fn()} newContact={vi.fn()} />);
+  expect(screen.getByText("Retorno vencido").className).toContain("overdue");
+});
+it("funil filtra por retorno vencido", () => {
+  const state = fixture();
+  state.leads = [
+    { ...state.leads[0], id: 8, name: "Ana", followup: "2030-10-30T09:00:00" },
+    { ...state.leads[0], id: 9, name: "Caio", followup: "" },
+  ];
+  render(<SalesPipeline state={state} act={vi.fn()} busy={false} open={vi.fn()} newContact={vi.fn()} />);
+  fireEvent.change(screen.getByLabelText("Filtrar por retorno"), { target: { value: "overdue" } });
+  expect(screen.queryByText("Caio")).toBeNull();
+  expect(screen.getByText("Ana")).toBeTruthy();
+});

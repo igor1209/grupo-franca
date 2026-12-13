@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {IconArrowUpRight as ArrowUpRight,IconBrain as BrainCircuit,IconCheck as Check,IconDownload as Download,IconFileUpload as FileUp,IconMail as Mail,IconPencil as Pencil,IconRefresh as RefreshCw,IconDeviceFloppy as Save,IconSend as Send,IconTrash as Trash2} from '@tabler/icons-react';
 export {VisualAgenda as Agenda} from './VisualAgenda';
-import {can,commercialStage,COMMERCIAL_STAGES,ORIGIN} from "./types";
+import {can,commercialStage,COMMERCIAL_STAGES,FOLLOWUP_FILTERS,matchFollowup,ORIGIN} from "./types";
 import type { Action, Lead, State } from "./types";
 import {
   Avatar,
@@ -120,6 +120,7 @@ const labels: Record<string, string> = {
   target: "Público",
   owner: "Responsável",
   tags: "Tags",
+  notes: "Notas",
 };
 
 export function ContactForm({
@@ -241,9 +242,10 @@ export function ContactForm({
             </select>:<input readOnly value={lead?(state.workspace.meta[lead.id]?.owner||state.user?.name||''):(state.user?.name||'')}/>}
           </label>
           <label>
-            Tags
-            <input
+            Tags (separadas por ;)
+            <textarea
               name="tags"
+              rows={2}
               maxLength={300}
               defaultValue={lead ? state.workspace.meta[lead.id]?.tags : ""}
             />
@@ -354,6 +356,7 @@ function Importer({
                 "Outbound",
                 "B2B",
                 "Prioridade",
+                "Pesquisa: sem site",
               ],
             ])
           }
@@ -471,9 +474,11 @@ export function Contacts({
     [owner, setOwner] = useState(""),
     [origin, setOrigin] = useState(""),
     [stage, setStage] = useState(""),
+    [followup, setFollowup] = useState(""),
     [page, setPage] = useState(0),
     [importing, setImporting] = useState(false),
-    [outcomeLead, setOutcomeLead] = useState<Lead | null>(null);
+    [outcomeLead, setOutcomeLead] = useState<Lead | null>(null),
+    [outcomeValue, setOutcomeValue] = useState("open");
   const [voiceIds,setVoiceIds]=useState<number[]>([]),[voiceReview,setVoiceReview]=useState(false);
   const rows = state.leads.filter((lead) => {
     const p = profile(state, lead.id),
@@ -485,7 +490,8 @@ export function Contacts({
       (!owner || (meta?.owner || "Sem responsável") === owner) &&
       (!origin || lead.origin === origin) &&
       (!stage || commercialStage(state,lead) === stage) &&
-      `${lead.name} ${lead.company} ${lead.contact} ${p.email || ""} ${meta?.tags || ""}`
+      matchFollowup(lead, state.now, followup) &&
+      `${lead.name} ${lead.company} ${lead.contact} ${p.email || ""} ${meta?.tags || ""} ${lead.notes}`
         .toLowerCase()
         .includes(query.toLowerCase())
     );
@@ -524,6 +530,8 @@ export function Contacts({
                 "Objetivo",
                 "Prazo",
                 "Resultado",
+                "Motivo",
+                "Retorno",
               ],
               rows.map((lead) => {
                 const p = profile(state, lead.id),
@@ -539,10 +547,13 @@ export function Contacts({
                   lead.target,
                   m?.owner,
                   m?.tags,
+                  lead.notes,
                   (state.team?.stage_labels||COMMERCIAL_STAGES)[commercialStage(state,lead)],
                   p.goal,
                   p.timing,
                   outcomes[p.outcome || "open"],
+                  p.reason,
+                  lead.followup,
                 ];
               }),
             )
@@ -566,7 +577,7 @@ export function Contacts({
           value={query}
           onChange={(value) => choose(setQuery, value)}
         />
-        <details className="contact-filters"><summary>Filtros{[segment,source,owner,origin,stage].filter(Boolean).length?` (${[segment,source,owner,origin,stage].filter(Boolean).length} ativos)`:''}</summary><div className="gf-filters">
+        <details className="contact-filters"><summary>Filtros{[segment,source,owner,origin,stage,followup].filter(Boolean).length?` (${[segment,source,owner,origin,stage,followup].filter(Boolean).length} ativos)`:''}</summary><div className="gf-filters">
           {(
             [
               ["Segmento", segment, setSegment, "segment"],
@@ -606,6 +617,10 @@ export function Contacts({
                 {label}
               </option>
             ))}
+          </select>
+          <select aria-label="Retorno" value={followup} onChange={(event) => choose(setFollowup, event.target.value)}>
+            <option value="">Retorno: todos</option>
+            {Object.entries(FOLLOWUP_FILTERS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select>
         </div></details>
         {rows.length ? (
@@ -660,17 +675,19 @@ export function Contacts({
                         <div className="row-actions">
                           <Button
                             title="Editar contato"
+                            aria-label={"Editar contato " + (lead.company || lead.name)}
                             variant="icon"
                             disabled={busy||!can(state,"edit")}
                             onClick={() => edit(lead)}
                           >
                             <Pencil size={15} />
                           </Button>
-                          <Button disabled={!can(state,"move")} onClick={() => setOutcomeLead(lead)}>
+                          <Button aria-label={"Registrar resultado de " + (lead.company || lead.name)} disabled={!can(state,"move")} onClick={() => { setOutcomeLead(lead); setOutcomeValue(profile(state, lead.id).outcome || "open"); }}>
                             Resultado
                           </Button>
                           <Button
                             title="Abrir ficha"
+                            aria-label={"Abrir ficha de " + (lead.company || lead.name)}
                             variant="icon"
                             onClick={() => open(lead.id)}
                           >
@@ -687,8 +704,14 @@ export function Contacts({
         ) : (
           <Empty
             title="Nenhum contato neste filtro"
-            description="Cadastre um contato, importe uma lista ou ajuste os filtros."
-          />
+            description={blocked ? "Nenhum contato pediu para não ser contatado neste filtro." : "Cadastre um contato, importe uma lista ou ajuste os filtros."}
+          >
+            {[query,segment,source,owner,origin,stage,followup].some(Boolean) && (
+              <Button onClick={() => { for (const set of [setQuery,setSegment,setSource,setOwner,setOrigin,setStage,setFollowup]) set(""); setPage(0); }}>
+                Limpar filtros
+              </Button>
+            )}
+          </Empty>
         )}
         <div className="pagination">
           <small>{plural(rows.length, "contato", "contatos")}</small>
@@ -740,7 +763,8 @@ export function Contacts({
               Resultado
               <select
                 name="outcome"
-                defaultValue={profile(state, outcomeLead.id).outcome || "open"}
+                value={outcomeValue}
+                onChange={(e) => setOutcomeValue(e.target.value)}
               >
                 {Object.entries(outcomes).map(([value, label]) => (
                   <option key={value} value={value}>
@@ -750,9 +774,11 @@ export function Contacts({
               </select>
             </label>
             <label className="field">
-              Motivo / contexto
+              {outcomeValue === "lost" ? "Motivo da perda" : "Motivo / contexto"}
               <textarea
                 name="reason"
+                required={outcomeValue === "lost"}
+                minLength={outcomeValue === "lost" ? 3 : undefined}
                 maxLength={1000}
                 defaultValue={profile(state, outcomeLead.id).reason}
               />

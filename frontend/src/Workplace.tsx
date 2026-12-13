@@ -2,9 +2,9 @@ import { useEffect, useState, type FormEvent } from "react";
 import {IconArrowUpRight as ArrowUpRight,IconChartBar as BarChart3,IconCalendarCheck as CalendarCheck,IconGripVertical as GripVertical,IconPlus as Plus,IconTarget as Target,IconUsers as Users} from '@tabler/icons-react';
 import { api, csv, date, plural } from "./api";
 import { LuizaFunnel } from "./LuizaFunnel";
-import { Avatar, Button, Donut, Empty, Header, Modal, NewButton, Temperature, useConfirm } from "./components";
+import { Avatar, Button, Donut, Empty, Header, LostReason, Modal, NewButton, Temperature, useConfirm } from "./components";
 const DONUT_COLORS = ["var(--tag-gray)", "var(--tag-sky)", "var(--tag-purple)", "var(--tag-turquoise)", "var(--tag-yellow)", "var(--tag-green)", "var(--tag-red)"];
-import { can, commercialStage, type Action, type State, type User } from "./types";
+import { can, commercialStage, FOLLOWUP_FILTERS, followupStatus, matchFollowup, type Action, type State, type User } from "./types";
 
 type Props = { state: State; act: Action; busy: boolean };
 const stages: Record<string, string> = {
@@ -176,17 +176,22 @@ export function SalesPipeline({
   const [drag, setDrag] = useState<number | null>(null),
     [over, setOver] = useState(""),
     [q, setQ] = useState(""),
-    [owner, setOwner] = useState("");
+    [owner, setOwner] = useState(""),
+    [followup, setFollowup] = useState(""),
+    [losing, setLosing] = useState<number | null>(null);
   const labels = state.team?.stage_labels || stages;
   const rows = state.leads.filter(
     (l) =>
       (l.name + " " + l.company + " " + l.contact)
         .toLowerCase()
         .includes(q.toLowerCase()) &&
-      (!owner || state.team?.assignments[l.id] === Number(owner)),
+      (!owner || state.team?.assignments[l.id] === Number(owner)) &&
+      matchFollowup(l, state.now, followup),
   );
   async function move(id: number, key: string) {
-    if (!busy && can(state, "move"))
+    // Perdido exige motivo: abre o modal em vez de mover direto.
+    if (key === "lost" && !busy && can(state, "move")) setLosing(id);
+    else if (!busy && can(state, "move"))
       await act({ action: "team_move", id, stage: key });
     setDrag(null);
     setOver("");
@@ -206,6 +211,10 @@ export function SalesPipeline({
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
+        <select aria-label="Filtrar por retorno" value={followup} onChange={(e) => setFollowup(e.target.value)}>
+          <option value="">Retorno: todos</option>
+          {Object.entries(FOLLOWUP_FILTERS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select>
         {state.user?.role === "manager" && (
           <select
             aria-label="Filtrar responsável"
@@ -221,6 +230,14 @@ export function SalesPipeline({
           </select>
         )}
       </div>
+      {losing !== null && (
+        <LostReason
+          name={(() => { const l = state.leads.find((x) => x.id === losing); return l ? l.name || l.company : ""; })()}
+          busy={busy}
+          save={(reason) => act({ action: "team_move", id: losing, stage: "lost", reason })}
+          close={() => setLosing(null)}
+        />
+      )}
       <p className="board-hint">Deslize para ver todas as etapas. Arraste o cartão ou use “Mover” para trocar de etapa.</p>
       <div className="sales-board">
         {Object.entries(labels).map(([key, label], index) => {
@@ -284,6 +301,9 @@ export function SalesPipeline({
                       >
                         {l.blocked ? "Não contatar" : "IA pausada"}
                       </span>
+                    )}
+                    {followupStatus(l, state.now) === "overdue" && (
+                      <span className="status red overdue">Retorno vencido</span>
                     )}
                     <Temperature value={state.lead_temperature?.[l.id] ?? ""} />
                     <footer>

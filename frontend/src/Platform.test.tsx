@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { ContactForm, Contacts, FrancaAI, Growth, Integrations } from "./Platform";
 import type { State } from "./types";
+import * as api from "./api";
 
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal = function () {
@@ -111,6 +112,7 @@ it("requires a fresh import preview after changing column mapping", async () => 
     name: "Confirmar importação",
   });
   expect((confirm as HTMLButtonElement).disabled).toBe(false);
+  expect(screen.getByLabelText("Notas", { exact: true }).tagName).toBe("SELECT");
   fireEvent.change(screen.getByLabelText("Nome", { exact: true }), {
     target: { value: "Empresa" },
   });
@@ -303,4 +305,70 @@ it("não envia contato sem nome nem empresa e o telefone abre teclado numérico"
   fireEvent.click(screen.getByRole("button", { name: "Salvar contato" }));
   expect((await screen.findByRole("alert")).textContent).toBe("Informe o nome ou a empresa.");
   expect(act).not.toHaveBeenCalled();
+});
+it("resultado Perdido exige motivo no modal de Contatos", async () => {
+  const act = vi.fn(async () => ({ ok: true }));
+  render(<Contacts {...props()} state={fixture()} act={act} />);
+  fireEvent.click(screen.getByRole("button", { name: "Registrar resultado de Empresa" }));
+  const reason = screen.getByLabelText(/Motivo/) as HTMLTextAreaElement;
+  expect(reason.required).toBe(false);
+  fireEvent.change(screen.getByLabelText("Resultado"), { target: { value: "lost" } });
+  expect(reason.required).toBe(true);
+  expect(reason.minLength).toBe(3);
+});
+it("exporta Notas, Retorno e Motivo alinhados ao cabeçalho", () => {
+  const state = fixture();
+  state.leads[0].notes = "Linha 1\nLinha 2";
+  state.leads[0].followup = "2030-11-05T09:00";
+  const csvSpy = vi.spyOn(api, "csv").mockImplementation(() => {});
+  render(<Contacts {...props()} state={state} act={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", { name: /Exportar CSV/ }));
+  const [, header, rows] = csvSpy.mock.calls[0] as [string, string[], unknown[][]];
+  expect(rows[0][header.indexOf("Notas")]).toBe("Linha 1\nLinha 2");
+  expect(rows[0][header.indexOf("Retorno")]).toBe("2030-11-05T09:00");
+  expect(header).toContain("Motivo");
+  expect(header.length).toBe(rows[0].length);
+});
+it("filtra contatos por retorno: vencido, hoje, próximos 7 dias e sem retorno", () => {
+  const state = fixture();
+  state.now = "2030-11-10T10:00:00";
+  const base = state.leads[0];
+  state.leads = [
+    { ...base, id: 1, name: "Vencido", company: "Vencido", followup: "2030-11-09T09:00:00" },
+    { ...base, id: 2, name: "Hoje", company: "Hoje", followup: "2030-11-10T15:00:00" },
+    { ...base, id: 3, name: "Semana", company: "Semana", followup: "2030-11-14T09:00:00" },
+    { ...base, id: 4, name: "Nenhum", company: "Nenhum", followup: "" },
+  ];
+  render(<Contacts {...props()} state={state} act={vi.fn()} />);
+  const select = screen.getByLabelText("Retorno") as HTMLSelectElement;
+  const names = () => screen.getAllByRole("row").slice(1).map((r) => r.textContent || "");
+  fireEvent.change(select, { target: { value: "overdue" } });
+  expect(names()).toHaveLength(1);
+  expect(names()[0]).toContain("Vencido");
+  fireEvent.change(select, { target: { value: "today" } });
+  expect(names()[0]).toContain("Hoje");
+  fireEvent.change(select, { target: { value: "week" } });
+  expect(names().map((n) => n.includes("Hoje") || n.includes("Semana"))).toEqual([true, true]);
+  fireEvent.change(select, { target: { value: "none" } });
+  expect(names()).toHaveLength(1);
+  expect(screen.getByText(/Filtros \(1 ativos\)/)).toBeTruthy();
+});
+it("ações de cada linha de Contatos têm nome acessível com o contato", () => {
+  render(<Contacts {...props()} state={fixture()} act={vi.fn()} />);
+  expect(screen.getAllByRole("button", { name: "Registrar resultado de Empresa" })).toHaveLength(1);
+  expect(screen.getAllByRole("button", { name: "Editar contato Empresa" })).toHaveLength(1);
+  expect(screen.getAllByRole("button", { name: "Abrir ficha de Empresa" })).toHaveLength(1);
+});
+it("busca encontra texto das notas e Limpar filtros restaura a lista", () => {
+  const state = fixture();
+  state.leads[0].notes = "Pesquisa: atende só pelo Instagram";
+  render(<Contacts {...props()} state={state} act={vi.fn()} />);
+  const search = screen.getByRole("textbox", { name: "Buscar contato ou empresa…" });
+  fireEvent.change(search, { target: { value: "instagram" } });
+  expect(screen.queryByText("Nenhum contato neste filtro")).toBeNull();
+  fireEvent.change(search, { target: { value: "zzz" } });
+  fireEvent.change(screen.getByLabelText("Retorno"), { target: { value: "overdue" } });
+  fireEvent.click(screen.getByRole("button", { name: "Limpar filtros" }));
+  expect(screen.queryByText("Nenhum contato neste filtro")).toBeNull();
+  expect((screen.getByLabelText("Retorno") as HTMLSelectElement).value).toBe("");
 });

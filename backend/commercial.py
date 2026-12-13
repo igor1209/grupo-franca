@@ -11,6 +11,7 @@ from datetime import datetime, timedelta
 from email.policy import default
 
 from . import franca_ai as ai
+from .database import sqlite3
 from .connectors import Credentials, GoogleCalendar, Mail, RemoteError, email_address, mail_body
 from .core import DEFAULTS, PHASES, Provider, Store, TZ, apply_turn, contact_key, norm, now, owner_names, stamp
 
@@ -30,7 +31,13 @@ ALIASES = {
     'source': ('fonte', 'fonte de captacao', 'source'),
     'origin': ('origem', 'origin'), 'target': ('publico', 'perfil', 'target'),
     'owner': ('responsavel', 'owner'), 'tags': ('tags', 'etiquetas'),
+    'notes': ('notas', 'notes', 'observacao', 'observacoes', 'obs'),
 }
+FIELD_LABELS = {'name': 'Nome', 'company': 'Empresa', 'contact': 'Telefone / contato', 'email': 'E-mail',
+                'segment': 'Segmento', 'source': 'Fonte', 'origin': 'Origem', 'target': 'Público',
+                'owner': 'Responsável', 'tags': 'Tags', 'notes': 'Notas'}
+NOTES_MAX = 2000
+FIELD_MAX = {'tags': 300, 'notes': NOTES_MAX}
 
 
 def identity(value):
@@ -99,7 +106,8 @@ class WorkspaceStore(Store):
             values={k:str(data.get(k,lead[k])).strip() for k in ('name','company','contact','origin','target')}
             if not (values['name'] or values['company']) or any(len(v)>160 for v in values.values()) or values['origin'] not in ('Inbound','Outbound') or values['target'] not in ('B2B','B2C','Ambos'):
                 raise ValueError('Confira o cadastro do contato.')
-            tags=str(data.get('tags','')).strip()[:300]
+            tags=str(data.get('tags','')).strip()
+            if len(tags)>300: raise ValueError('O campo Tags (tags) excede 300 caracteres.')  # antes cortava sem avisar
             owner=str(data.get('owner') or self.default_owner()).strip()[:100]
             values['contact_key']=contact_key(values['contact'])
             self.update(lid,**values)
@@ -154,6 +162,7 @@ class GrowthStore(WorkspaceStore):
           segment TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT '', goal TEXT NOT NULL DEFAULT '',
           timing TEXT NOT NULL DEFAULT '', qualified INTEGER NOT NULL DEFAULT 0,
           outcome TEXT NOT NULL DEFAULT 'open', reason TEXT NOT NULL DEFAULT '');
+        CREATE INDEX IF NOT EXISTS gf_profiles_email ON gf_profiles(lower(email)) WHERE email <> '';
         CREATE TABLE IF NOT EXISTS gf_events (
           id INTEGER PRIMARY KEY, lead_id INTEGER NOT NULL REFERENCES leads(id), kind TEXT NOT NULL,
           mode TEXT NOT NULL, acquisition TEXT NOT NULL, created TEXT NOT NULL);
@@ -314,17 +323,33 @@ class GrowthStore(WorkspaceStore):
             self.db.execute("UPDATE gf_mail SET status='cancelled',error='Contato bloqueado',updated=? WHERE lead_id=? AND status IN ('draft','failed')", (stamp(), lid))
 
     def duplicate(self, row, exclude=0):
-        keys = {identity(row.get(key, '')) for key in ('contact', 'email')} - {''}
-        # Uma consulta só (antes: uma por contato), na mesma ordem de leads().
-        rows = self.db.execute("SELECT l.id,l.contact,l.company,l.name,COALESCE(p.email,'') AS email FROM leads l "
-                               "LEFT JOIN gf_profiles p ON p.lead_id=l.id ORDER BY l.updated DESC,l.id DESC")
-        for lead in rows:
-            if lead['id'] == exclude:
-                continue
-            info = lead
-            if keys & ({identity(lead['contact']), identity(info['email'])} - {''}):
-                return lead['id']
-            if not keys and not (lead['contact'] or info['email']) and norm(row.get('company', '')) and norm(row.get('company', '')) == norm(lead['company']) and norm(row.get('name', '')) == norm(lead['name']):
+        # Busca pelos índices (leads.contact_key e e-mail do perfil), sem varrer a base inteira.
+        # contact_key guarda os dígitos crus; identity() acrescenta 55 a números de 10/11 dígitos.
+        contacts, emails = set(), set()
+        for key in {identity(row.get(name, '')) for name in ('contact', 'email')} - {''}:
+            kind, value = key.split(':', 1)
+            contacts.add(value)
+            if kind == 'email':
+                emails.add(value)
+            elif value.startswith('55') and len(value) - 2 in (10, 11):
+                contacts.add(value[2:])
+        if contacts:
+            ids = {r[0] for r in self.db.execute(
+                "SELECT id FROM leads WHERE contact_key<>'' AND contact_key IN (%s)" % ','.join('?' * len(contacts)), [*contacts])}  # noqa: S608
+            if emails:
+                ids |= {r[0] for r in self.db.execute(
+                    "SELECT lead_id FROM gf_profiles WHERE email<>'' AND lower(email) IN (%s)" % ','.join('?' * len(emails)), [*emails])}  # noqa: S608
+            ids.discard(exclude)
+            if not ids:
+                return None
+            # Mesma ordem de leads(): o mais recente primeiro.
+            return self.db.execute('SELECT id FROM leads WHERE id IN (%s) ORDER BY updated DESC,id DESC LIMIT 1' % ','.join('?' * len(ids)), [*ids]).fetchone()[0]  # noqa: S608
+        company, name = norm(row.get('company', '')), norm(row.get('name', ''))
+        if not company:
+            return None
+        for lead in self.db.execute("SELECT l.id,l.company,l.name FROM leads l LEFT JOIN gf_profiles p ON p.lead_id=l.id "
+                                    "WHERE l.contact='' AND COALESCE(p.email,'')='' AND l.id<>? ORDER BY l.updated DESC,l.id DESC", (exclude,)):
+            if company == norm(lead['company']) and name == norm(lead['name']):
                 return lead['id']
         return None
 
@@ -332,8 +357,9 @@ class GrowthStore(WorkspaceStore):
         clean = {key: str(values.get(key, '')).strip() for key in ALIASES}
         if not (clean['name'] or clean['company']):
             raise ValueError('Informe o nome ou a empresa.')
-        if any(len(value) > (300 if key == 'tags' else 160) for key, value in clean.items()):
-            raise ValueError('Campos de cadastro excedem o tamanho permitido.')
+        for key, value in clean.items():
+            if len(value) > FIELD_MAX.get(key, 160):
+                raise ValueError(f'O campo {FIELD_LABELS[key]} ({key}) excede {FIELD_MAX.get(key, 160)} caracteres.')
         clean['origin'] = clean['origin'].capitalize() or 'Outbound'
         clean['target'] = clean['target'].upper() or 'Ambos'
         if clean['target'] == 'AMBOS':
@@ -350,10 +376,10 @@ class GrowthStore(WorkspaceStore):
         return clean
 
     def insert_profile(self, row):
-        cursor = self.db.execute('''INSERT INTO leads(name,company,contact,contact_key,origin,target,phase,created,updated)
-          VALUES (?,?,?,?,?,?,?,?,?)''', (row['name'], row['company'], row['contact'] or row['email'],
+        cursor = self.db.execute('''INSERT INTO leads(name,company,contact,contact_key,origin,target,phase,notes,created,updated)
+          VALUES (?,?,?,?,?,?,?,?,?,?)''', (row['name'], row['company'], row['contact'] or row['email'],
           contact_key(row['contact'] or row['email']), row['origin'], row['target'],
-          'opening' if row['origin'] == 'Outbound' else 'need', stamp(), stamp()))
+          'opening' if row['origin'] == 'Outbound' else 'need', row.get('notes', ''), stamp(), stamp()))
         lid = cursor.lastrowid
         self.db.execute('INSERT INTO lead_meta(lead_id,tags,owner) VALUES (?,?,?)', (lid, row['tags'], row['owner']))
         self.db.execute('INSERT INTO gf_profiles(lead_id,email,segment,source) VALUES (?,?,?,?)', (lid, row['email'], row['segment'], row['source']))
@@ -372,6 +398,8 @@ class GrowthStore(WorkspaceStore):
             if len(headers) != len(set(headers)) or not headers:
                 raise ValueError('Cabeçalhos vazios ou repetidos.')
             mapping = data.get('mapping') or {key: next((h for h in headers if norm(h) in names), '') for key, names in ALIASES.items()}
+            if not isinstance(mapping, dict) or not all(isinstance(v, str) for v in mapping.values()):
+                raise ValueError('Mapeamento de colunas inválido.')
             rows, seen = [], set()
             for number, raw in enumerate(reader, 2):
                 if number > 501:
@@ -590,11 +618,13 @@ class GrowthStore(WorkspaceStore):
         except ValueError:
             raise ValueError('Informe um período de datas válido.') from None
         params = [lower, upper]
-        sql = "SELECT * FROM gf_events WHERE (mode='real' OR (mode='manual' AND kind IN ('won','qualified'))) AND created>=? AND created<?"
+        # O resultado do perfil vem no mesmo SELECT (antes: uma consulta por evento "won").
+        sql = ("SELECT e.*,COALESCE(p.outcome,'open') AS outcome FROM gf_events e LEFT JOIN gf_profiles p ON p.lead_id=e.lead_id "
+               "WHERE (e.mode='real' OR (e.mode='manual' AND e.kind IN ('won','qualified'))) AND e.created>=? AND e.created<?")
         if source:
-            sql += ' AND acquisition=?'
+            sql += ' AND e.acquisition=?'
             params.append(source)
-        rows = [dict(r) for r in self.db.execute(sql, params) if (lead_ids is None or r['lead_id'] in lead_ids) and (r['kind']!='won' or self.profile(r['lead_id'])['outcome']=='won')]
+        rows = [dict(r) for r in self.db.execute(sql, params) if (lead_ids is None or r['lead_id'] in lead_ids) and (r['kind']!='won' or r['outcome']=='won')]
         counts = {kind: len({r['lead_id'] for r in rows if r['kind'] == kind}) for kind in ('sent', 'received', 'qualified', 'meeting_booked', 'won')}
         first = {}
         for row in rows:
@@ -644,7 +674,11 @@ class CommercialService:
                 self.key = data['key'].strip()
             return ({'ok': True})
         if action == 'create':
-            lid = store.create(*(str(data.get(k, '')).strip() for k in ('name','company','contact')), origin=data.get('origin', 'Outbound'), target=data.get('target', 'Ambos'))
+            # Mesmas regras do cadastro completo: tamanho, contato reconhecível e duplicidade normalizada.
+            row = store.validate_profile({k: data.get(k, '') for k in ('name', 'company', 'contact', 'origin', 'target')})
+            if store.duplicate(row):
+                raise sqlite3.IntegrityError('Contato duplicado.')  # a rota responde 409, como o índice único
+            lid = store.create(row['name'], row['company'], row['contact'], origin=row['origin'], target=row['target'])
             return ({'id': lid})
         lid = int(data.get('id', 0))
         lead = store.lead(lid)
@@ -799,7 +833,12 @@ class GrowthService(CommercialService):
             if not store.lead(lid) or outcome not in ('open', 'won', 'lost'):
                 raise ValueError('Contato ou resultado inválido.')
             previous = store.profile(lid)['outcome']
-            store.save_profile(lid, {'outcome': outcome, 'reason': str(data.get('reason', '')).strip()[:1000]})
+            values = {'outcome': outcome}
+            if 'reason' in data:
+                values['reason'] = str(data['reason']).strip()[:1000]
+            if outcome == 'lost' and len(values.get('reason', '')) < 3:
+                raise ValueError('Informe o motivo da perda (mínimo de 3 caracteres).')
+            store.save_profile(lid, values)
             if outcome != previous:
                 store.event(lid, outcome, 'real')
             return {'ok': True}
@@ -963,19 +1002,21 @@ class GrowthService(CommercialService):
         result = {}
         if mode == 'ai':
             if not inbound:
-                body = store.config()[lead['origin'].lower()]
+                # Primeiro e-mail sem mensagem recebida é sempre abordagem: o texto de recepção ("Obrigada pelo contato")
+                # só faz sentido como resposta.
+                body = store.config()['outbound']
             else:
                 if store.db.execute("SELECT id FROM gf_mail WHERE based_on=? AND direction='out' AND status='sent'", (basis,)).fetchone():
                     raise ValueError('A França IA já respondeu esta mensagem.')
                 result = ai.plan(store, lid, inbound['body'])
                 body = result['answer']
                 if lead['origin']=='Inbound' and not store.db.execute("SELECT 1 FROM gf_mail WHERE lead_id=? AND direction='out' AND status='sent'", (lid,)).fetchone():
-                    body = 'Olá! Sou a assistente virtual do Grupo França. ' + body
+                    body = 'Olá! Sou a assistente virtual da empresa ' + store.config()['company'] + '. ' + body
         elif mode == 'manual':
             body = str(data.get('body', '')).strip()
         else:
             raise ValueError('Tipo de rascunho inválido.')
-        subject = str(data.get('subject', '')).strip() or ('Re: ' + inbound['subject'] if inbound else 'Grupo França · Conversa comercial')
+        subject = str(data.get('subject', '')).strip() or ('Re: ' + inbound['subject'] if inbound else store.config()['company'] + ' · Conversa comercial')
         if not body or len(body) > 16000 or len(subject) > 200 or '\r' in subject or '\n' in subject:
             raise ValueError('Confira o assunto e a mensagem do rascunho.')
         mid = uuid.uuid4().hex
@@ -993,6 +1034,7 @@ class GrowthService(CommercialService):
         with store.db:
             record = store.db.execute('SELECT applied FROM gf_mail WHERE id=?', (row['id'],)).fetchone()
             if record['applied']:
+                store.db.execute("UPDATE gf_mail SET status='sent',updated=? WHERE id=? AND status='sending'", (stamp(), row['id']))
                 return
             result = json.loads(row['plan'])
             current_lead = store.lead(lid)
@@ -1046,22 +1088,42 @@ class GrowthService(CommercialService):
             raise ValueError('O e-mail do contato mudou. Cancele o rascunho antigo e prepare outro.')
         if not store.credentials.ready('smtp'):
             raise ValueError('Configure o SMTP antes de enviar.')
+        try:
+            email_address(store.credentials.get('GF_MAIL_FROM'))
+        except ValueError:
+            raise ValueError('O remetente configurado no SMTP é inválido. Corrija antes de enviar.') from None
         latest = store.db.execute("SELECT id FROM gf_mail WHERE lead_id=? AND direction='in' ORDER BY created DESC,rowid DESC LIMIT 1", (lead['id'],)).fetchone()
         if (latest['id'] if latest else '') != row['based_on']:
             raise ValueError('Chegou outra mensagem. Cancele este rascunho e gere uma resposta atualizada.')
-        result = json.loads(row['plan'])
-        if result.get('reserve'):
-            store.reserve(lead['id'], result['reserve'], store.config(), source='real', attendee=row['recipient'])
-            result['reserve'] = ''
-            row['plan'] = json.dumps(result, ensure_ascii=False)
-            with store.db:
-                store.db.execute('UPDATE gf_mail SET plan=? WHERE id=?', (row['plan'], mid))
+        # Claim atômico antes de qualquer efeito (agenda, SMTP): só uma chamada passa daqui.
         with store.db:
-            store.db.execute("UPDATE gf_mail SET status='sending',error='',updated=? WHERE id=?", (stamp(), mid))
-            store.db.execute('INSERT INTO gf_attempts(mail_id,created) VALUES (?,?)',(mid,stamp()))
-        status, error = Mail(store.credentials).send(row)
+            claimed = store.db.execute("UPDATE gf_mail SET status='sending',error='',updated=? WHERE id=? AND status IN ('draft','failed')", (stamp(), mid)).rowcount
+            if claimed == 1:
+                store.db.execute('INSERT INTO gf_attempts(mail_id,created) VALUES (?,?)',(mid,stamp()))
+        if claimed != 1:
+            raise ValueError('Esse envio já está em andamento ou foi concluído.')
+        def release():
+            with store.db:
+                store.db.execute("UPDATE gf_mail SET status=?,updated=? WHERE id=? AND status='sending'", (row['status'], stamp(), mid))
+        try:
+            result = json.loads(row['plan'])
+            if result.get('reserve'):
+                store.reserve(lead['id'], result['reserve'], store.config(), source='real', attendee=row['recipient'])
+                result['reserve'] = ''
+                row['plan'] = json.dumps(result, ensure_ascii=False)
+                with store.db:
+                    store.db.execute('UPDATE gf_mail SET plan=? WHERE id=?', (row['plan'], mid))
+            status, error = Mail(store.credentials).send(row)
+        except Exception:
+            release()  # nada foi aceito pelo SMTP: volta ao estado anterior
+            raise
         if status == 'sent':
-            self.sent(store, row)
+            try:
+                self.sent(store, row)
+            except Exception:
+                with store.db:
+                    store.db.execute("UPDATE gf_mail SET status='unknown',error=?,updated=? WHERE id=? AND applied=0", ('Enviado, mas não registrado. Concilie na caixa Enviados.', stamp(), mid))
+                raise ValueError('O e-mail foi aceito pelo SMTP, mas não foi registrado. Confira a caixa Enviados e concilie.') from None
         else:
             with store.db:
                 store.db.execute('UPDATE gf_mail SET status=?,error=?,updated=? WHERE id=?', (status, error, stamp(), mid))

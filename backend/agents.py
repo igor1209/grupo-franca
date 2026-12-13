@@ -3,6 +3,8 @@
 Regras:
 - Agente nunca altera lead, estágio, contato ou pipeline existente. Só lê e cria propostas pendentes.
   Exceção: token com leads:create insere contatos NOVOS (com telefone ou e-mail e fonte), nada mais.
+  Campos aceitos: os de commercial.ALIASES (inclui "notes", até NOTES_MAX caracteres, gravado em leads.notes).
+  Chave desconhecida ou valor que não seja texto recusa a linha com o motivo em "skipped".
 - Só o gerente aprova ou rejeita, por /api/action (sessão + MFA). O token de agente não abre essa rota.
 - Temperatura oficial só muda por aprovação. Enquanto não houver, vale a base calculada na leitura.
 """
@@ -109,6 +111,7 @@ def audit(db, agent, action, lead_id, detail, result):
 
 def create_leads(store, agent, body):
     """Insere só contatos novos, atribuídos ao gerente. Não altera nem apaga nada."""
+    from .commercial import ALIASES  # import local: commercial importa este módulo
     require(agent, CREATE_SCOPE)
     rows = body.get('leads') if isinstance(body, dict) else None
     if not isinstance(rows, list) or not rows or len(rows) > MAX_LOTE or not all(isinstance(r, dict) for r in rows):
@@ -125,6 +128,12 @@ def create_leads(store, agent, body):
         left = MAX_DIA - sum(len(json.loads(r[0])['ids']) for r in today)
         for number, raw in enumerate(rows, 1):
             try:
+                unknown = sorted(str(key) for key in raw if key not in ALIASES)
+                if unknown:
+                    raise ValueError('Campos não aceitos: %s.' % ', '.join(unknown)[:300])
+                wrong = [key for key, value in raw.items() if value is not None and not isinstance(value, str)]
+                if wrong:
+                    raise ValueError('Campo "%s" deve ser texto.' % wrong[0])
                 row = store.validate_profile({**raw, 'owner': manager['name']})
                 if not (row['contact'] or row['email']):
                     raise ValueError('Sem telefone nem e-mail.')
@@ -277,21 +286,23 @@ def decide(db, manager, proposal_id, approve, motivo=''):
               'justificativa': row['justificativa'], 'motivo': (motivo or '')[:500]}
     if not approve:
         with db:
-            db.execute("UPDATE gf_proposals SET status='rejeitada', decided_at=?, decided_by=?, motivo=? WHERE id=?",
-                       (stamp(), manager['id'], detail['motivo'], proposal_id))
+            if db.execute("UPDATE gf_proposals SET status='rejeitada', decided_at=?, decided_by=?, motivo=? WHERE id=? AND status='pendente'",
+                          (stamp(), manager['id'], detail['motivo'], proposal_id)).rowcount != 1:
+                raise ValueError('Esta proposta já foi decidida.')
             _team_audit(db, manager, 'agent_proposal_reject', lid, detail)
         return {'ok': True, 'status': 'rejeitada'}
     valor_now, n_now = base(db, lid)
     if valor_now != row['valor_base'] or n_now != row['fatos_contados']:
         with db:  # a proposta fica registrada como obsoleta; não é aplicada
-            db.execute("UPDATE gf_proposals SET status='obsoleta', decided_at=?, decided_by=?, motivo=? WHERE id=?",
+            db.execute("UPDATE gf_proposals SET status='obsoleta', decided_at=?, decided_by=?, motivo=? WHERE id=? AND status='pendente'",
                        (stamp(), manager['id'], 'Os fatos do contato mudaram desde a proposta.', proposal_id))
         raise ValueError('Os fatos do contato mudaram desde a proposta. Ela foi marcada como obsoleta e não foi aplicada.')
     anterior = official_map(db, [lid]).get(lid) or row['valor_base']
     detail['anterior'] = anterior
     with db:
-        db.execute("UPDATE gf_proposals SET status='aprovada', decided_at=?, decided_by=?, valor_anterior=? WHERE id=?",
-                   (stamp(), manager['id'], anterior, proposal_id))
+        if db.execute("UPDATE gf_proposals SET status='aprovada', decided_at=?, decided_by=?, valor_anterior=? WHERE id=? AND status='pendente'",
+                      (stamp(), manager['id'], anterior, proposal_id)).rowcount != 1:
+            raise ValueError('Esta proposta já foi decidida.')
         db.execute("""INSERT INTO gf_lead_temperature(lead_id,valor,proposal_id,approved_by,updated) VALUES (?,?,?,?,?)
                       ON CONFLICT(lead_id) DO UPDATE SET valor=excluded.valor, proposal_id=excluded.proposal_id,
                       approved_by=excluded.approved_by, updated=excluded.updated""",

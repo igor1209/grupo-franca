@@ -7,7 +7,8 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
-from backend import main, agents
+from backend import main, agents, database
+from backend.commercial import NOTES_MAX
 from backend.team import AccessError, TeamStore, authorize
 from backend.temperature import temperature
 
@@ -81,12 +82,73 @@ class AgentAPITests(unittest.TestCase):
             r = self.ag('post', '/leads', luiza, json={'leads': [{**good, 'company': 'Y', 'contact': '(81) 3333-5555'}]})
         self.assertEqual(r.json()['created'], 0)
 
+    def test_create_leads_reports_unknown_fields_and_keeps_notes(self):
+        luiza = self.token('luiza', (agents.CREATE_SCOPE,))
+        base = {'company': 'Padaria N', 'contact': '(81) 3333-6666', 'source': 'mapa'}
+        body = {'leads': [{**base, 'notes': 'Linha 1\nLinha 2'},
+                          {**base, 'company': 'Outra', 'contact': '(81) 3333-7777', 'foo': 'x'},
+                          {**base, 'company': 'Longa', 'contact': '(81) 3333-8888', 'notes': 'x' * (NOTES_MAX + 1)}]}
+        r = self.ag('post', '/leads', luiza, json=body)
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertEqual(r.json()['created'], 1)
+        motivos = {i['item']: i['motivo'] for i in r.json()['skipped']}
+        self.assertIn('foo', motivos[2])
+        self.assertIn('notes', motivos[3])
+        with self.db() as db:
+            self.assertEqual(db.execute('SELECT notes FROM leads WHERE id=?', (r.json()['ids'][0],)).fetchone()[0], 'Linha 1\nLinha 2')
+
+    def test_create_leads_rejects_non_text_fields(self):
+        luiza = self.token('luiza', (agents.CREATE_SCOPE,))
+        body = {'leads': [{'name': {'x': 1}, 'contact': ['(81) 3333-4444'], 'source': 'mapa'},
+                          {'company': 'Tags', 'contact': '(81) 3333-9999', 'source': 'mapa', 'tags': 5}]}
+        r = self.ag('post', '/leads', luiza, json=body)
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertEqual(r.json()['created'], 0)
+        self.assertIn('texto', r.json()['skipped'][0]['motivo'])
+        self.assertIn('tags', r.json()['skipped'][1]['motivo'])
+
+    def test_agent_flood_does_not_throttle_panel(self):
+        for _ in range(305):
+            self.ag('get', '/leads', 'lixo')
+        self.assertEqual(self.client.get('/api/state', headers=self.headers).status_code, 200)
+        with self.db() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM gf_agent_audit WHERE agent='desconhecido'").fetchone()[0], 0)
+        self.assertEqual(self.ag('get', '/leads', 'lixo').status_code, 429)
+
+    def test_invalid_token_is_rejected_before_reading_the_body(self):
+        r = self.client.post('/api/agent/v1/leads', content=b'{nao json',
+                             headers={'Authorization': 'Bearer lixo', 'Content-Type': 'application/json'})
+        self.assertEqual(r.status_code, 401)
+
+    def test_agent_routes_reject_huge_ids(self):
+        big = 10 ** 21
+        self.assertIn(self.ag('get', '/leads?after=%d' % big, self.classificador).status_code, (404, 422))
+        self.assertIn(self.ag('get', '/leads/%d' % big, self.classificador).status_code, (404, 422))
+        r = self.ag('post', '/proposals', self.classificador, json={'lead_id': big, 'tipo': 'temperatura', 'valor': 'quente',
+                                                                     'justificativa': 'x' * 20, 'evidencias': []})
+        self.assertIn(r.status_code, (404, 422))
+
+    def test_agent_route_database_lock_is_503(self):
+        with patch.object(agents, 'leads_page', side_effect=database.sqlite3.OperationalError('database is locked')):
+            r = self.ag('get', '/leads', self.classificador)
+        self.assertEqual(r.status_code, 503)
+
     def test_csv_standard_requires_phone_email_and_no_site(self):
         import ferramentas
         ok = {'contato': '(81) 3333-4444', 'email': 'a@x.com.br', 'site': 'sem site'}
         self.assertEqual(ferramentas.lead_padrao(ok), [])
         for bad in ({'contato': ''}, {'contato': 'a@x.com.br'}, {'email': ''}, {'site': 'https://x.com.br'}, {'site': ''}):
             self.assertEqual(len(ferramentas.lead_padrao({**ok, **bad})), 1, bad)
+
+    def test_import_script_explains_csv_without_separator(self):
+        import argparse
+        import ferramentas
+        (self.base / 'uma.csv').write_text('Nome\nAna\nBia\n', encoding='utf-8')
+        (self.base / 'token').write_text('x', encoding='utf-8')
+        args = argparse.Namespace(csv=self.base / 'uma.csv', token_arquivo=self.base / 'token')
+        with patch.dict('os.environ', {'GF_CRM_URL': 'http://127.0.0.1:9'}), self.assertRaises(SystemExit) as ctx:
+            ferramentas.importar_leads(args)
+        self.assertIn('separador', str(ctx.exception.code))
 
     def propose(self, valor, evidencias=None, token=None, lid=None):
         body = {'lead_id': lid or self.lid, 'tipo': 'temperatura', 'valor': valor,
@@ -204,6 +266,21 @@ class AgentAPITests(unittest.TestCase):
             self.assertEqual(row, ('rejeitada', 'Gerente discorda do prazo.'))
             self.assertIsNotNone(db.execute("SELECT 1 FROM team_audit WHERE action='agent_proposal_reject'").fetchone())
         self.assertEqual(self.decide(pid, True).status_code, 400)  # já decidida
+
+    def test_decide_is_atomic_against_concurrent_decision(self):
+        # Outra conexão rejeita entre a leitura e a gravação: a aprovação não pode sobrescrever.
+        self.seed_facts()
+        pid = self.propose('quente').json()['id']
+        original = agents.base
+        def base(db, lid):
+            with self.db() as other:
+                other.execute("UPDATE gf_proposals SET status='rejeitada' WHERE id=?", (pid,))
+                other.commit()
+            return original(db, lid)
+        with patch.object(agents, 'base', base):
+            self.assertEqual(self.decide(pid, True).status_code, 400)
+        with self.db() as db:
+            self.assertEqual(db.execute('SELECT status FROM gf_proposals WHERE id=?', (pid,)).fetchone()[0], 'rejeitada')
 
     # proposta obsoleta: fatos mudaram antes da aprovação
     def test_proposal_becomes_obsolete_when_facts_change(self):

@@ -165,6 +165,9 @@ async def security_envelope(request: Request, call_next):
             # Por sessão e também por IP: trocar o cookie não escapa do limite.
             blocked=(limited(request,'action',session_key(request,DB),240,60)
                      or limited(request,'action-ip',client_key(request,DB),480,60))
+        elif path.startswith('/api/agent/'):
+            # Balde próprio: agente com defeito (ou processo sem credencial) não derruba o painel no mesmo IP.
+            blocked=limited(request,'agent',client_key(request,DB),120,60)
         elif path.startswith('/api/whatsapp/'):
             blocked=(limited(request,'whatsapp',session_key(request,DB),30,60)
                      or limited(request,'whatsapp-ip',client_key(request,DB),60,60))
@@ -255,6 +258,7 @@ def authentication(operation: str, data: dict, request: Request):
             security_event('session_revoke','success',request,user['id'])
             return response
         if operation=='setup':
+            if mfa.blocked(): raise AccessError(mfa.BLOCKED)
             uid=store.setup(data.get('password'))
         elif operation=='login':
             uid=store.login(data.get('username'),data.get('password'),request.client.host if request.client else 'local')
@@ -338,13 +342,12 @@ def state(request: Request):
         result['telephony_hold']=TELEPHONY_HOLD  # painel esconde discador e discagem enquanto a telefonia está desligada
         # ETag sem o relógio: nada mudou = 304 sem corpo (a atualização automática não rebaixa tudo).
         clock=result.pop('now')
-        response=JSONResponse(result)
-        tag='"'+hashlib.sha256(response.body).hexdigest()[:20]+'"'
+        body=JSONResponse(result).body  # serializa uma vez só; "now" entra no fim, fora do ETag
+        tag='"'+hashlib.sha256(body).hexdigest()[:20]+'"'
         if request.headers.get('if-none-match')==tag:
             return Response(status_code=304,headers={'ETag':tag,'X-SDR-Now':clock})
-        result['now']=clock
-        response=JSONResponse(result,headers={'ETag':tag})
-        return response
+        body=body[:-1]+(b',' if len(body)>2 else b'')+b'"now":'+json.dumps(clock).encode()+b'}'
+        return Response(body,media_type='application/json',headers={'ETag':tag})
     finally: store.db.close()
 
 @app.get('/api/calendar')
@@ -436,7 +439,7 @@ def action(data: dict, request: Request):
         if kind=='team_move':
             lid=int(data.get('id',0))
             if not store.lead(lid): raise ValueError('Contato não encontrado.')
-            return store.move(user,lid,data.get('stage'))
+            return store.move(user,lid,data.get('stage'),data.get('reason'))
         if kind=='gf_metrics':
             return store.metrics(str(data.get('start','')),str(data.get('end','')),str(data.get('source','')),
                                  None if user['role']=='manager' else store.visible_ids(user))
@@ -447,9 +450,8 @@ def action(data: dict, request: Request):
             if outcome not in ('open','won','lost'): raise ValueError('Resultado inválido.')
             current_stage=store.stage(store.lead(lid))
             next_stage=outcome if outcome!='open' else ('contacted' if current_stage in ('won','lost') else current_stage)
-            result=store.move(user,lid,next_stage)
-            store.save_profile(lid,{'reason':str(data.get('reason','')).strip()[:1000]})
-            return result
+            # Etapa e motivo na mesma transação; sem a chave "reason", o motivo salvo fica.
+            return store.move(user,lid,next_stage,data.get('reason'))
         if kind in ('create','gf_import_commit') or (kind=='gf_profile' and not data.get('id')):
             owner_id=int(data.get('owner_id') or user['id'])
             if user['role']!='manager' and owner_id!=user['id']: raise AccessError('Somente o gerente pode atribuir contatos a outro usuário.')
@@ -495,6 +497,8 @@ def action(data: dict, request: Request):
         if 'locked' in str(exc) or 'busy' in str(exc):
             return JSONResponse(BUSY,503,headers={'Retry-After':'2'})
         return JSONResponse({'error':'Não foi possível concluir a operação.'},400)
+    except OverflowError:  # id acima do inteiro do SQLite
+        return JSONResponse({'error':'Número fora do intervalo aceito.'},400)
     except (ValueError,KeyError,TypeError,sqlite3.Error) as exc:
         return JSONResponse({'error':str(exc) if isinstance(exc,ValueError) else 'Não foi possível concluir a operação.'},400)
     except (OSError,imaplib.IMAP4.error,http.client.HTTPException):

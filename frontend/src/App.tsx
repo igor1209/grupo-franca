@@ -5,7 +5,7 @@ import {Access} from './Access';
 import {api,connect} from './api';
 import {lock} from './secretNotes';
 import {Avatar,Brand,Button,EmptyArt,Loading,Modal,Toast} from './components';
-import {can,type State,type Lead,type Page,type Action,type Session} from './types';
+import {can,followupStatus,type State,type Lead,type Page,type Action,type Session} from './types';
 import {Overview,SalesPipeline,Management} from './Workplace';
 import {Contacts,ContactForm,Growth,Agenda,Integrations} from './Platform';
 import {Approvals} from './Approvals';
@@ -82,7 +82,7 @@ export default function App(){
   const activeHistory=['history_calls','history_cadences'].includes(page);
   const activeSettings=['settings','cadences','blocked','integrations'].includes(page);
   const pendingProposals=(state.proposals??[]).filter(p=>p.status==='pendente').length;
-  const overdue=state.leads.filter(l=>l.followup&&!l.blocked&&l.followup<=state.now).length;
+  const overdue=state.leads.filter(l=>followupStatus(l,state.now)==='overdue').length;
   const title=menu.find(([key])=>key===page)?.[1]||titles[page]||'Grupo França';
   document.title=title+' · Grupo França';
   return <div className={"app-shell"+(lead?" has-panel":"")}>
@@ -92,7 +92,7 @@ export default function App(){
       <div className="brand"><Brand className="sidebar-logo"/></div>
       <nav aria-label="Menu principal">
         <span className="nav-label">Comercial</span>
-        {menu.map(([key,label,Icon])=><button key={key} disabled={busy} className={page===key?'active':''} aria-current={page===key?'page':undefined} onClick={()=>navigate(key)}><Icon size={18} strokeWidth={1.65}/><span>{label}</span>{key==='returns'&&overdue>0&&<span className="nav-count" title="Retornos vencidos">{overdue}</span>}</button>)}
+        {menu.map(([key,label,Icon])=><button key={key} disabled={busy} className={page===key?'active':''} aria-current={page===key?'page':undefined} onClick={()=>navigate(key)}><Icon size={18} strokeWidth={1.65}/><span>{label}</span>{key==='returns'&&overdue>0&&<span className="nav-count" title="Retornos vencidos" aria-label={overdue+(overdue===1?' retorno vencido':' retornos vencidos')}>{overdue}</span>}</button>)}
         <div className="nav-group"><button className={activeHistory?'group-selected':''} aria-expanded={historyOpen} aria-controls="history-menu" onClick={()=>setHistoryOpen(v=>!v)}><History size={18}/><span>Histórico</span><ChevronDown size={14} className={historyOpen?'chevron-open':''}/></button>
           {historyOpen&&<div className="nav-submenu" id="history-menu">{([['history_calls','Ligações individuais'],['history_cadences','Cadências executadas']] as const).map(([key,label])=><button key={key} disabled={busy} className={page===key?'active':''} aria-current={page===key?'page':undefined} onClick={()=>navigate(key)}>{label}</button>)}</div>}
         </div>
@@ -118,8 +118,8 @@ export default function App(){
         {page==='whatsapp'&&<WhatsAppPage state={state}/>}
         {page==='agenda'&&<Agenda state={state} act={act} busy={busy} open={open} confirm={confirm} notify={notify}/>}
         {page==='history_calls'&&<CallsHistory state={state}/>}
-        {page==='history_cadences'&&<><CadenceHistory state={state} open={open}/><VoicePanel state={state} mode="campaigns"/></>}
-        {page==='returns'&&<><Returns state={state} open={open}/><VoicePanel state={state} mode="returns"/></>}
+        {page==='history_cadences'&&<><CadenceHistory state={state} open={open}/>{!state.telephony_hold&&<VoicePanel state={state} mode="campaigns"/>}</>}
+        {page==='returns'&&<><Returns state={state} open={open}/>{!state.telephony_hold&&<VoicePanel state={state} mode="returns"/>}</>}
         {page==='settings'&&manager&&<><AgentSettings state={state} act={act} busy={busy}/><VoiceSettings state={state}/>
         </>}
         {page==='integrations'&&manager&&<Integrations state={state} act={act} busy={busy} notify={notify}/>}

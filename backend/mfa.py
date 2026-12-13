@@ -33,6 +33,16 @@ def enabled():
     return key() is not None
 
 
+# Fail-closed (decisão do dono): sem a chave carregada, nenhuma conta entra.
+# Só o bootstrap dos testes desliga (backend/tests/conftest.py e "ferramentas.py testes").
+REQUIRED = True
+BLOCKED = 'Entrada suspensa: a chave de MFA do servidor não foi carregada (GF_SECURITY_MFA_KEY ou private/mfa.key). Avise o administrador.'
+
+
+def blocked():
+    return REQUIRED and not enabled()
+
+
 def seal(user_id, secret):
     raw = key()
     if raw is None:

@@ -78,6 +78,42 @@ class CommercialTests(unittest.TestCase):
             self.store.db.set_trace_callback(None)
         self.assertLess(len(queries),10)
 
+    def test_import_maps_observation_column_to_notes(self):
+        preview = self.run_action('gf_import_preview', csv='Nome,E-mail,Observação\nBia,bia@example.test,"Pesquisa:\nsem site"')
+        self.assertEqual(preview['mapping']['notes'], 'Observação')
+        lid = self.run_action('gf_import_commit', batch=preview['batch'])['ids'][0]
+        self.assertEqual(self.store.lead(lid)['notes'], 'Pesquisa:\nsem site')
+
+    def test_profile_size_error_names_the_field(self):
+        preview = self.run_action('gf_import_preview', csv='Nome,E-mail,Tags\nBia,bia@example.test,' + 'x' * 301)
+        self.assertIn('Tags', preview['rows'][0]['reason'])
+        self.assertIn('300', preview['rows'][0]['reason'])
+
+    def test_import_preview_scans_leads_once(self):
+        from backend import commercial
+        with self.store.db:
+            for i in range(300):
+                self.store.insert_profile(self.store.validate_profile({'name': 'C%d' % i, 'contact': '(81) 3%03d-%04d' % (i, i), 'source': 'x'}))
+        lines = ['Nome,Telefone'] + ['N%d,(81) 9%03d-%04d' % (i, i, i) for i in range(50)] + ['Dup,+55 81 3005-0005']
+        original, calls = commercial.identity, [0]
+        def counted(value):
+            calls[0] += 1
+            return original(value)
+        with patch.object(commercial, 'identity', counted):
+            preview = self.run_action('gf_import_preview', csv='\n'.join(lines))
+        self.assertLess(calls[0], 2000)
+        self.assertEqual(preview['rows'][-1]['status'], 'duplicate')
+        self.assertEqual([r['status'] for r in preview['rows'][:-1]], ['ready'] * 50)
+
+    def test_duplicate_matches_phone_with_or_without_country_code_and_profile_email(self):
+        other = self.run_action('gf_profile', name='Bia', company='Outra', contact='+55 81 98888-7777', source='x')['id']
+        self.assertEqual(self.store.duplicate({'contact': '(81) 98888-7777'}), other)
+        self.assertEqual(self.store.duplicate({'contact': '81988887777'}, exclude=other), None)
+        self.assertEqual(self.store.duplicate({'email': 'ANA@example.test'}), self.lid)
+        self.assertEqual(self.store.duplicate({'contact': '5581999990000'}), self.lid)
+        self.run_action('gf_profile', name='Sem', company='Contato Nenhum', source='x')
+        self.assertIsNotNone(self.store.duplicate({'name': 'sem', 'company': 'contato nenhum'}))
+
     def test_import_rechecks_duplicates_created_after_preview(self):
         preview = self.run_action('gf_import_preview', csv='Nome,E-mail\nBia,bia@example.test')
         self.run_action('gf_profile', name='Bia já cadastrada', email='bia@example.test')
@@ -199,6 +235,88 @@ class CommercialTests(unittest.TestCase):
         with patch('backend.commercial.Mail.send', return_value=('sent','')):
             self.run_action('gf_mail_send', mail=pending, confirmed=True)
         self.assertEqual(self.store.lead(self.lid)['phase'], 'need')
+
+    def test_dispatch_claim_is_atomic(self):
+        # Duas conexões no mesmo rascunho: a segunda chega enquanto a primeira está no reserve.
+        self.smtp_ready()
+        pending = self.draft()
+        with self.store.db:
+            self.store.db.execute('UPDATE gf_mail SET plan=? WHERE id=?', (json.dumps({'reserve': 'x'}), pending))
+        other = GrowthStore(Path(self.temp.name) / 'test.sqlite3')
+        other.credentials = self.store.credentials
+        errors = []
+        def reserve(store, *args, **kwargs):
+            if store is self.store:
+                try:
+                    self.service.execute(other, {'action': 'gf_mail_send', 'mail': pending, 'confirmed': True})
+                except ValueError as exc:
+                    errors.append(str(exc))
+        try:
+            with patch.object(GrowthStore, 'reserve', reserve), patch('backend.commercial.Mail.send', return_value=('sent', '')) as send:
+                self.assertEqual(self.run_action('gf_mail_send', mail=pending, confirmed=True)['status'], 'sent')
+            self.assertEqual(send.call_count, 1)
+            self.assertEqual(len(errors), 1)
+        finally:
+            other.db.close()
+        row = self.store.db.execute('SELECT status,applied FROM gf_mail WHERE id=?', (pending,)).fetchone()
+        self.assertEqual((row['status'], row['applied']), ('sent', 1))
+
+    def test_dispatch_invalid_sender_keeps_draft(self):
+        self.smtp_ready()
+        self.store.credentials.configure({'GF_MAIL_FROM': 'invalido'})
+        pending = self.draft()
+        with patch('backend.commercial.Mail.send') as send, self.assertRaises(ValueError):
+            self.run_action('gf_mail_send', mail=pending, confirmed=True)
+        send.assert_not_called()
+        self.assertEqual(self.store.db.execute('SELECT status FROM gf_mail WHERE id=?', (pending,)).fetchone()[0], 'draft')
+
+    def test_dispatch_failures_never_leave_sending(self):
+        self.smtp_ready()
+        pending = self.draft()
+        with patch('backend.commercial.GrowthStore.reserve', side_effect=ValueError('Horário indisponível.')):
+            with self.store.db:
+                self.store.db.execute('UPDATE gf_mail SET plan=? WHERE id=?', (json.dumps({'reserve': 'x'}), pending))
+            with self.assertRaises(ValueError):
+                self.run_action('gf_mail_send', mail=pending, confirmed=True)
+        self.assertEqual(self.store.db.execute('SELECT status FROM gf_mail WHERE id=?', (pending,)).fetchone()[0], 'draft')
+        with patch('backend.commercial.Mail.send', return_value=('sent', '')), \
+             patch.object(GrowthService, 'sent', side_effect=ValueError('Plano inválido.')), \
+             patch('backend.commercial.GrowthStore.reserve'):
+            with self.assertRaisesRegex(ValueError, 'concilie'):
+                self.run_action('gf_mail_send', mail=pending, confirmed=True)
+        self.assertEqual(self.store.db.execute('SELECT status FROM gf_mail WHERE id=?', (pending,)).fetchone()[0], 'unknown')
+
+    def test_first_draft_uses_company_and_outbound_text(self):
+        config = self.store.config()
+        config['company'] = 'Acme'
+        self.store.save_config(config)
+        self.store.update(self.lid, origin='Inbound')
+        mid = self.run_action('gf_mail_draft', id=self.lid, mode='ai')['id']
+        row = self.store.db.execute('SELECT subject,body FROM gf_mail WHERE id=?', (mid,)).fetchone()
+        self.assertIn('Acme', row['subject'])
+        self.assertEqual(row['body'], config['outbound'])
+
+    def test_metrics_queries_do_not_grow_with_wins(self):
+        self.store.save_profile(self.lid, {'outcome': 'won'})
+        other = self.run_action('gf_profile', name='Bia', company='B', email='bia@example.test', source='x')['id']
+        with self.store.db:
+            for lid in (self.lid, other):
+                for _ in range(100):
+                    self.store.db.execute("INSERT INTO gf_events(lead_id,kind,mode,acquisition,created) VALUES (?,?,?,?,?)", (lid, 'won', 'manual', 'x', '2030-01-01T10:00:00'))
+        statements = []
+        self.store.db.set_trace_callback(statements.append)
+        try:
+            report = self.store.metrics('2000-01-01', '2100-01-01')
+        finally:
+            self.store.db.set_trace_callback(None)
+        self.assertLess(len(statements), 10)
+        self.assertEqual(report['counts']['won'], 1)  # o perfil de Bia não está ganho
+
+    def test_profile_action_refuses_long_tags_instead_of_cutting(self):
+        self.run_action('profile', id=self.lid, tags='a;b')
+        with self.assertRaisesRegex(ValueError, 'Tags'):
+            self.run_action('profile', id=self.lid, tags='x' * 301)
+        self.assertEqual(self.store.db.execute('SELECT tags FROM lead_meta WHERE lead_id=?', (self.lid,)).fetchone()[0], 'a;b')
 
     def test_new_inbound_invalidates_old_draft(self):
         self.smtp_ready()

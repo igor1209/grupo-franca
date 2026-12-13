@@ -172,11 +172,14 @@ class TeamStore(GrowthStore):
             with self.db:
                 self.db.execute("ALTER TABLE team_sessions ADD COLUMN device TEXT NOT NULL DEFAULT 'Desconhecido'")
         manager = self.db.execute("SELECT id FROM team_users WHERE role='manager'").fetchone()
-        if manager:
+        self.db.execute('CREATE TABLE IF NOT EXISTS team_migrations (name TEXT PRIMARY KEY)')
+        # Só grava se houver contato sem carteira ou migração pendente: abrir o store não toma a trava de escrita.
+        if manager and self.db.execute('''SELECT 1 WHERE EXISTS (SELECT 1 FROM leads l WHERE NOT EXISTS (SELECT 1 FROM team_assignments a WHERE a.lead_id=l.id))
+              OR EXISTS (SELECT 1 FROM leads l WHERE NOT EXISTS (SELECT 1 FROM lead_meta m WHERE m.lead_id=l.id))
+              OR NOT EXISTS (SELECT 1 FROM team_migrations WHERE name='manual_pipeline_1_5')''').fetchone():
             with self.db:
                 self.db.execute('INSERT OR IGNORE INTO team_assignments SELECT id,? FROM leads', (manager['id'],))
                 self.db.execute('INSERT OR IGNORE INTO lead_meta(lead_id,owner) SELECT id,? FROM leads', (self.default_owner(),))
-                self.db.execute('CREATE TABLE IF NOT EXISTS team_migrations (name TEXT PRIMARY KEY)')
                 if not self.db.execute("SELECT 1 FROM team_migrations WHERE name='manual_pipeline_1_5'").fetchone():
                     # Preserve the visible legacy stage once; subsequent changes are manual.
                     for lead in self.leads():
@@ -205,7 +208,7 @@ class TeamStore(GrowthStore):
         row = self.db.execute('''SELECT u.*,s.mfa_verified FROM team_sessions s JOIN team_users u ON u.id=s.user_id
             WHERE s.token=? AND s.expires>? AND s.idle_expires>? AND u.active=1''',
             (hashed, current, current)).fetchone()
-        if row and mfa.enabled() and not row['mfa_verified']:
+        if row and (mfa.blocked() or (mfa.enabled() and not row['mfa_verified'])):
             return None
         if row and touch:  # atualização automática da tela não conta como uso
             with self.db:
@@ -216,6 +219,8 @@ class TeamStore(GrowthStore):
     def session(self, uid, mfa_verified=False, user_agent=''):
         token = secrets.token_urlsafe(40)
         current = time.time()
+        if mfa.blocked():
+            raise AccessError(mfa.BLOCKED)
         role = self.db.execute('SELECT role FROM team_users WHERE id=? AND active=1',(uid,)).fetchone()
         if not role or (mfa.enabled() and not mfa_verified):
             raise AccessError('Autenticação adicional obrigatória.')
@@ -224,6 +229,8 @@ class TeamStore(GrowthStore):
                  ('chrome/','Chrome'),('safari/','Safari')) if marker in agent),'Outro navegador')
         with self.db:
             self.db.execute('DELETE FROM team_sessions WHERE expires<? OR idle_expires<?', (current,current))
+            # Sessão única (decisão do dono): o novo login encerra as anteriores do mesmo usuário.
+            self.db.execute('DELETE FROM team_sessions WHERE user_id=?', (uid,))
             self.db.execute('''INSERT INTO team_sessions(token,user_id,expires,idle_expires,last_seen,mfa_verified,created,device)
                 VALUES (?,?,?,?,?,?,?,?)''',
                             (hashlib.sha256(token.encode()).hexdigest(), uid, current+12*3600,
@@ -276,6 +283,8 @@ class TeamStore(GrowthStore):
             self.db.execute('DELETE FROM gf_agent_audit WHERE created<?', (limit,))
 
     def login(self, username, password, remote):
+        if mfa.blocked():
+            raise AccessError(mfa.BLOCKED)
         username = str(username).strip().lower()[:100]
         # Trava o par conta+IP (8 erros) e o IP (30 erros, vários usuários). Não trava a conta sozinha:
         # senão qualquer pessoa da rede bloquearia o gerente errando a senha dele.
@@ -363,19 +372,37 @@ class TeamStore(GrowthStore):
         # Voice qualification is deferred; WhatsApp events do not move cards.
         return 'new'
 
-    def move(self, user, lid, stage):
+    def move(self, user, lid, stage, reason=None):
+        # reason=None mantém o motivo salvo; texto (mesmo vazio) substitui. "Perdido" exige motivo.
         lead = self.lead(lid)
         if stage not in STAGES: raise ValueError('Etapa inválida.')
         if lead['blocked']: raise ValueError('Contato bloqueado. O pedido de não contato permanece ativo.')
+        if reason is not None and not isinstance(reason, str): raise ValueError('O motivo deve ser texto.')
+        reason = None if reason is None else reason.strip()
+        if reason is not None and len(reason) > 1000: raise ValueError('O motivo aceita até 1000 caracteres.')
         previous = self.stage(lead)
-        if stage == previous: return {'ok':True, 'changed':False}
+        if stage == 'lost' and len(reason or '') < 3 and previous != 'lost':
+            raise ValueError('Informe o motivo da perda (mínimo de 3 caracteres).')
+        if stage == previous:
+            if reason is not None and (stage != 'lost' or len(reason) >= 3):
+                with self.db:
+                    self.db.execute('INSERT OR IGNORE INTO gf_profiles(lead_id) VALUES (?)',(lid,))
+                    self.db.execute('UPDATE gf_profiles SET reason=? WHERE lead_id=?',(reason,lid))
+            return {'ok':True, 'changed':False}
+        detail = {'from':previous,'to':stage}
+        if reason is not None: detail['reason'] = reason
         with self.db:
             self.db.execute('INSERT OR REPLACE INTO team_stages VALUES (?,?,?,?)',(lid,stage,stamp(),user['id']))
             self.db.execute('INSERT OR IGNORE INTO gf_profiles(lead_id) VALUES (?)',(lid,))
             self.db.execute('UPDATE gf_profiles SET outcome=? WHERE lead_id=?',(stage if stage in ('won','lost') else 'open',lid))
+            if reason is not None:
+                self.db.execute('UPDATE gf_profiles SET reason=? WHERE lead_id=?',(reason,lid))
             self.db.execute('UPDATE leads SET updated=? WHERE id=?',(stamp(),lid))
+            if stage == 'contacted' and not lead['followup']:
+                # Regra do dono: 3 dias sem resposta = sem seguimento. O retorno marca esse prazo.
+                self.db.execute('UPDATE leads SET followup=? WHERE id=?',((now()+timedelta(days=3)).isoformat(timespec='seconds'),lid))
             self.db.execute('INSERT INTO team_audit(actor_id,lead_id,action,detail,created) VALUES (?,?,?,?,?)',
-                            (user['id'],lid,'team_move',json.dumps({'from':previous,'to':stage}),stamp()))
+                            (user['id'],lid,'team_move',json.dumps(detail),stamp()))
             if stage in ('won','qualified'):
                 self.db.execute('INSERT INTO gf_events(lead_id,kind,mode,acquisition,created) VALUES (?,?,?,?,?)',
                                 (lid,stage,'manual',self.profile(lid)['source'] or lead['origin'],stamp()))

@@ -85,5 +85,33 @@ class Migration(unittest.TestCase):
             self.assertEqual(db.execute('PRAGMA user_version').fetchone()[0], 2)
 
 
+class OpeningDoesNotWrite(unittest.TestCase):
+    def test_opening_store_does_not_write(self):
+        from backend.team import TeamStore
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / 'sdr.sqlite3'
+            store = TeamStore(path)
+            uid = store.setup('Long.Test.Password.2030')
+            store.create('Ana', 'Empresa', '11999990000')
+            store.db.close()
+            TeamStore(path).db.close()  # primeira abertura com gerente completa a carteira
+            watcher = plain.connect(path)
+            try:
+                before = watcher.execute('PRAGMA data_version').fetchone()[0]
+                for _ in range(3):
+                    TeamStore(path).db.close()
+                self.assertEqual(watcher.execute('PRAGMA data_version').fetchone()[0], before)
+                # Contato novo sem carteira ainda é completado na abertura.
+                store = TeamStore(path)
+                with store.db:
+                    store.db.execute("INSERT INTO leads(name,origin,target,phase,created,updated) VALUES ('Bia','Outbound','B2B','opening','x','x')")
+                store.db.close()
+                store = TeamStore(path)
+                self.assertEqual(store.db.execute('SELECT count(*) FROM team_assignments WHERE user_id=?', (uid,)).fetchone()[0], 2)
+                store.db.close()
+            finally:
+                watcher.close()
+
+
 if __name__ == '__main__':
     unittest.main()

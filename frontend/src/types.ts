@@ -208,3 +208,26 @@ export function commercialStage(state:State,lead:Lead){
 
 /** Origem do contato: o valor gravado continua Inbound/Outbound; a tela mostra em português. */
 export const ORIGIN: Record<string, string> = { Outbound: "Prospecção ativa", Inbound: "Contato recebido" };
+
+/** Situação do retorno, com a mesma regra do backend (vencido = antes de agora). */
+export function followupStatus(lead: Lead, now: string): "none" | "overdue" | "today" | "upcoming" {
+  if (!lead.followup || lead.blocked) return "none";
+  if (lead.followup < now) return "overdue";
+  return lead.followup.slice(0, 10) === now.slice(0, 10) ? "today" : "upcoming";
+}
+/** Dias inteiros desde o retorno vencido. */
+export function overdueDays(lead: Lead, now: string) {
+  return Math.max(0, Math.floor((Date.parse(now) - Date.parse(lead.followup)) / 86400000));
+}
+/** Filtro por retorno: "", overdue (vencido), today (hoje), week (próximos 7 dias) ou none (sem retorno). */
+export const FOLLOWUP_FILTERS: Record<string, string> = { overdue: "Vencido", today: "Hoje", week: "Próximos 7 dias", none: "Sem retorno" };
+export function matchFollowup(lead: Lead, now: string, filter: string) {
+  if (!filter) return true;
+  if (filter === "none") return !lead.followup;
+  if (!lead.followup || lead.blocked) return false;
+  const day = lead.followup.slice(0, 10), today = now.slice(0, 10);
+  if (filter === "overdue") return lead.followup < now;
+  if (filter === "today") return day === today;
+  const limit = new Date(Date.parse(today + "T00:00:00Z") + 7 * 86400000).toISOString().slice(0, 10);
+  return lead.followup >= now && day <= limit;
+}

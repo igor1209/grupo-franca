@@ -14,7 +14,7 @@ import pyotp
 
 from backend import main, mfa
 from backend.security import RateLimiter, event, SECURITY_LOG
-from backend.team import TeamStore, password_hash, verify_password
+from backend.team import AccessError, TeamStore, password_hash, verify_password
 
 
 class PasswordSecurityTests(unittest.TestCase):
@@ -92,21 +92,25 @@ class PasswordSecurityTests(unittest.TestCase):
             self.assertIsNone(store.current_user(token))
             store.db.close()
 
-    def test_session_inventory_and_remote_revocation(self):
+    def test_single_session_per_user(self):
+        # Decisão do dono: novo login encerra as sessões anteriores do mesmo usuário, e só dele.
         with tempfile.TemporaryDirectory() as temp:
             store=TeamStore(Path(temp)/'security.sqlite3')
             uid=store.setup('Long.Test.Password.2030')
+            with store.db:
+                other=store.db.execute("INSERT INTO team_users(name,username,password,role,permissions,created) VALUES ('Ana','ana','x','seller','[]',0)").lastrowid
+            colleague=store.session(other)
             first=store.session(uid,user_agent='Firefox/120')
             second=store.session(uid,user_agent='Chrome/120')
-            user=store.current_user(first)
-            active=store.sessions_for(user,first)
-            self.assertEqual(len(active),2)
-            self.assertEqual({entry['device'] for entry in active},{'Firefox','Chrome'})
-            other=next(entry for entry in active if not entry['current'])
-            store.revoke_session(user,other['id'])
-            self.assertIsNone(store.current_user(second))
-            self.assertIsNotNone(store.current_user(first))
+            self.assertIsNone(store.current_user(first))
+            user=store.current_user(second)
+            self.assertIsNotNone(user)
+            self.assertIsNotNone(store.current_user(colleague))
+            active=store.sessions_for(user,second)
+            self.assertEqual([(entry['device'],entry['current']) for entry in active],[('Chrome',True)])
             with self.assertRaises(ValueError): store.revoke_session(user,'../invalid')
+            store.revoke_session(user,active[0]['id'])
+            self.assertIsNone(store.current_user(second))
             store.db.close()
 
 
@@ -126,6 +130,25 @@ class HTTPSecurityTests(unittest.TestCase):
         for item in self.patches:
             item.stop()
         self.temp.cleanup()
+
+    def test_login_fails_closed_without_mfa_key(self):
+        headers={'X-SDR-Token':self.token}
+        env={k:v for k,v in os.environ.items() if k!='GF_SECURITY_MFA_KEY'}
+        with patch.dict(os.environ,env,clear=True), patch.object(mfa,'REQUIRED',True):
+            setup=self.client.post('/api/auth/setup',json={'password':'Safe.Manager.Password.2030'},headers=headers)
+            self.assertEqual(setup.status_code,401)
+            self.assertIn('MFA',setup.json()['error'])
+            store=TeamStore(self.base/'sdr.sqlite3')
+            try:
+                self.assertIsNone(store.db.execute('SELECT 1 FROM team_users').fetchone())
+                uid=store.setup('Safe.Manager.Password.2030')
+                with self.assertRaises(AccessError): store.session(uid)
+            finally:
+                store.db.close()
+            login=self.client.post('/api/auth/login',json={'username':'admin','password':'Safe.Manager.Password.2030'},headers=headers)
+            self.assertEqual(login.status_code,401)
+            self.assertIn('MFA',login.json()['error'])
+            self.assertIsNone(self.client.get('/api/session').json()['user'])
 
     def test_headers_apply_to_success_and_denial_without_blocking_microphone(self):
         for response in (self.client.get('/'), self.client.get('/api/state')):

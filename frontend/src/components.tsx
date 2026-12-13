@@ -68,3 +68,8 @@ export class ErrorBoundary extends Component<{children:ReactNode},{failed:boolea
  static getDerivedStateFromError(){return {failed:true};}
  render(){return this.state.failed?<div className="startup" role="alert"><p>Algo deu errado nesta tela.</p><Button onClick={()=>location.reload()}>Recarregar</Button></div>:this.props.children;}
 }
+/** Motivo obrigatório ao marcar um contato como perdido (funil e ficha). */
+export function LostReason({name,busy,save,close}:{name:string;busy:boolean;save:(reason:string)=>Promise<unknown>;close:()=>void}){
+  const [reason,setReason]=useState(''),ok=reason.trim().length>=3;
+  return <Modal title="Por que foi perdido?" description={name} close={close} busy={busy}><form onSubmit={async e=>{e.preventDefault();if(ok&&await save(reason.trim()))close();}}><label className="field">Motivo da perda<textarea name="reason" required minLength={3} maxLength={1000} value={reason} onChange={e=>setReason(e.target.value)}/></label><div className="modal-actions"><Button type="submit" variant="primary" disabled={busy||!ok}>Marcar como perdido</Button></div></form></Modal>;
+}

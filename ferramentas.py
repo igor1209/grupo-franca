@@ -419,6 +419,9 @@ def testes(args):
     os.environ["GF_DB_KEY_FILE"] = os.path.join(tempfile.mkdtemp(prefix="gf_db_test_"), "sem-chave")
     import backend.database
     backend.database.DEFAULT_KEY_FILE = backend.database.Path(os.environ["GF_DB_KEY_FILE"])
+    # MFA fail-closed só desligado neste processo de testes (ver backend/tests/conftest.py).
+    import backend.mfa
+    backend.mfa.REQUIRED = False
 
     def offline(event, hook_args):
         if event == "socket.connect":
@@ -481,7 +484,10 @@ def importar_leads(args):
         raise SystemExit("GF_CRM_URL precisa ser https ou local: o token não sai sem cifra.")
     token = args.token_arquivo.read_text(encoding="utf-8").strip()
     with args.csv.open(encoding="utf-8-sig", newline="") as fh:
-        dialect = csv.Sniffer().sniff(fh.read(12000), delimiters=";,\t")
+        try:
+            dialect = csv.Sniffer().sniff(fh.read(12000), delimiters=";,\t")
+        except csv.Error:
+            raise SystemExit("CSV sem separador reconhecível: use vírgula, ponto e vírgula ou tabulação, com cabeçalho.") from None
         fh.seek(0)
         reader = csv.DictReader(fh, dialect=dialect)
         mapping = {key: next((h for h in reader.fieldnames or [] if norm(h) in names), "") for key, names in ALIASES.items()}

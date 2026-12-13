@@ -17,3 +17,8 @@ os.environ.setdefault("GF_SECURITY_LOG",
 os.environ["GF_DB_KEY_FILE"] = os.path.join(tempfile.mkdtemp(prefix="gf_db_test_"), "sem-chave")
 import backend.database
 backend.database.DEFAULT_KEY_FILE = backend.database.Path(os.environ["GF_DB_KEY_FILE"])
+
+# MFA fail-closed vale em produção. Nos testes, quem precisa do MFA define a própria chave de teste
+# (patch.dict em GF_SECURITY_MFA_KEY) e quem testa o bloqueio liga REQUIRED com patch.object.
+import backend.mfa
+backend.mfa.REQUIRED = False
