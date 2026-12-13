@@ -617,11 +617,13 @@ class GrowthStore(WorkspaceStore):
         except ValueError:
             raise ValueError('Informe um período de datas válido.') from None
         params = [lower, upper]
-        sql = "SELECT * FROM gf_events WHERE (mode='real' OR (mode='manual' AND kind IN ('won','qualified'))) AND created>=? AND created<?"
+        # O resultado do perfil vem no mesmo SELECT (antes: uma consulta por evento "won").
+        sql = ("SELECT e.*,COALESCE(p.outcome,'open') AS outcome FROM gf_events e LEFT JOIN gf_profiles p ON p.lead_id=e.lead_id "
+               "WHERE (e.mode='real' OR (e.mode='manual' AND e.kind IN ('won','qualified'))) AND e.created>=? AND e.created<?")
         if source:
-            sql += ' AND acquisition=?'
+            sql += ' AND e.acquisition=?'
             params.append(source)
-        rows = [dict(r) for r in self.db.execute(sql, params) if (lead_ids is None or r['lead_id'] in lead_ids) and (r['kind']!='won' or self.profile(r['lead_id'])['outcome']=='won')]
+        rows = [dict(r) for r in self.db.execute(sql, params) if (lead_ids is None or r['lead_id'] in lead_ids) and (r['kind']!='won' or r['outcome']=='won')]
         counts = {kind: len({r['lead_id'] for r in rows if r['kind'] == kind}) for kind in ('sent', 'received', 'qualified', 'meeting_booked', 'won')}
         first = {}
         for row in rows:

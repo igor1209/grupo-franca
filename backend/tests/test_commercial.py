@@ -296,6 +296,22 @@ class CommercialTests(unittest.TestCase):
         self.assertIn('Acme', row['subject'])
         self.assertEqual(row['body'], config['outbound'])
 
+    def test_metrics_queries_do_not_grow_with_wins(self):
+        self.store.save_profile(self.lid, {'outcome': 'won'})
+        other = self.run_action('gf_profile', name='Bia', company='B', email='bia@example.test', source='x')['id']
+        with self.store.db:
+            for lid in (self.lid, other):
+                for _ in range(100):
+                    self.store.db.execute("INSERT INTO gf_events(lead_id,kind,mode,acquisition,created) VALUES (?,?,?,?,?)", (lid, 'won', 'manual', 'x', '2030-01-01T10:00:00'))
+        statements = []
+        self.store.db.set_trace_callback(statements.append)
+        try:
+            report = self.store.metrics('2000-01-01', '2100-01-01')
+        finally:
+            self.store.db.set_trace_callback(None)
+        self.assertLess(len(statements), 10)
+        self.assertEqual(report['counts']['won'], 1)  # o perfil de Bia não está ganho
+
     def test_new_inbound_invalidates_old_draft(self):
         self.smtp_ready()
         pending = self.draft()
