@@ -120,6 +120,7 @@ const labels: Record<string, string> = {
   target: "Público",
   owner: "Responsável",
   tags: "Tags",
+  notes: "Notas",
 };
 
 export function ContactForm({
@@ -354,6 +355,7 @@ function Importer({
                 "Outbound",
                 "B2B",
                 "Prioridade",
+                "Pesquisa: sem site",
               ],
             ])
           }
@@ -525,6 +527,8 @@ export function Contacts({
                 "Objetivo",
                 "Prazo",
                 "Resultado",
+                "Motivo",
+                "Retorno",
               ],
               rows.map((lead) => {
                 const p = profile(state, lead.id),
@@ -540,10 +544,13 @@ export function Contacts({
                   lead.target,
                   m?.owner,
                   m?.tags,
+                  lead.notes,
                   (state.team?.stage_labels||COMMERCIAL_STAGES)[commercialStage(state,lead)],
                   p.goal,
                   p.timing,
                   outcomes[p.outcome || "open"],
+                  p.reason,
+                  lead.followup,
                 ];
               }),
             )

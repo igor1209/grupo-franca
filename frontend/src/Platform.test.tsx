@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { ContactForm, Contacts, FrancaAI, Growth, Integrations } from "./Platform";
 import type { State } from "./types";
+import * as api from "./api";
 
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal = function () {
@@ -111,6 +112,7 @@ it("requires a fresh import preview after changing column mapping", async () => 
     name: "Confirmar importação",
   });
   expect((confirm as HTMLButtonElement).disabled).toBe(false);
+  expect(screen.getByLabelText("Notas", { exact: true }).tagName).toBe("SELECT");
   fireEvent.change(screen.getByLabelText("Nome", { exact: true }), {
     target: { value: "Empresa" },
   });
@@ -313,4 +315,17 @@ it("resultado Perdido exige motivo no modal de Contatos", async () => {
   fireEvent.change(screen.getByLabelText("Resultado"), { target: { value: "lost" } });
   expect(reason.required).toBe(true);
   expect(reason.minLength).toBe(3);
+});
+it("exporta Notas, Retorno e Motivo alinhados ao cabeçalho", () => {
+  const state = fixture();
+  state.leads[0].notes = "Linha 1\nLinha 2";
+  state.leads[0].followup = "2030-11-05T09:00";
+  const csvSpy = vi.spyOn(api, "csv").mockImplementation(() => {});
+  render(<Contacts {...props()} state={state} act={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", { name: /Exportar CSV/ }));
+  const [, header, rows] = csvSpy.mock.calls[0] as [string, string[], unknown[][]];
+  expect(rows[0][header.indexOf("Notas")]).toBe("Linha 1\nLinha 2");
+  expect(rows[0][header.indexOf("Retorno")]).toBe("2030-11-05T09:00");
+  expect(header).toContain("Motivo");
+  expect(header.length).toBe(rows[0].length);
 });
