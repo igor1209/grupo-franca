@@ -106,7 +106,8 @@ class WorkspaceStore(Store):
             values={k:str(data.get(k,lead[k])).strip() for k in ('name','company','contact','origin','target')}
             if not (values['name'] or values['company']) or any(len(v)>160 for v in values.values()) or values['origin'] not in ('Inbound','Outbound') or values['target'] not in ('B2B','B2C','Ambos'):
                 raise ValueError('Confira o cadastro do contato.')
-            tags=str(data.get('tags','')).strip()[:300]
+            tags=str(data.get('tags','')).strip()
+            if len(tags)>300: raise ValueError('O campo Tags (tags) excede 300 caracteres.')  # antes cortava sem avisar
             owner=str(data.get('owner') or self.default_owner()).strip()[:100]
             values['contact_key']=contact_key(values['contact'])
             self.update(lid,**values)

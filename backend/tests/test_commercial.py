@@ -312,6 +312,12 @@ class CommercialTests(unittest.TestCase):
         self.assertLess(len(statements), 10)
         self.assertEqual(report['counts']['won'], 1)  # o perfil de Bia não está ganho
 
+    def test_profile_action_refuses_long_tags_instead_of_cutting(self):
+        self.run_action('profile', id=self.lid, tags='a;b')
+        with self.assertRaisesRegex(ValueError, 'Tags'):
+            self.run_action('profile', id=self.lid, tags='x' * 301)
+        self.assertEqual(self.store.db.execute('SELECT tags FROM lead_meta WHERE lead_id=?', (self.lid,)).fetchone()[0], 'a;b')
+
     def test_new_inbound_invalidates_old_draft(self):
         self.smtp_ready()
         pending = self.draft()
