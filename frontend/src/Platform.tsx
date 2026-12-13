@@ -675,17 +675,19 @@ export function Contacts({
                         <div className="row-actions">
                           <Button
                             title="Editar contato"
+                            aria-label={"Editar contato " + (lead.company || lead.name)}
                             variant="icon"
                             disabled={busy||!can(state,"edit")}
                             onClick={() => edit(lead)}
                           >
                             <Pencil size={15} />
                           </Button>
-                          <Button disabled={!can(state,"move")} onClick={() => { setOutcomeLead(lead); setOutcomeValue(profile(state, lead.id).outcome || "open"); }}>
+                          <Button aria-label={"Registrar resultado de " + (lead.company || lead.name)} disabled={!can(state,"move")} onClick={() => { setOutcomeLead(lead); setOutcomeValue(profile(state, lead.id).outcome || "open"); }}>
                             Resultado
                           </Button>
                           <Button
                             title="Abrir ficha"
+                            aria-label={"Abrir ficha de " + (lead.company || lead.name)}
                             variant="icon"
                             onClick={() => open(lead.id)}
                           >

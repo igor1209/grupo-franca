@@ -309,7 +309,7 @@ it("não envia contato sem nome nem empresa e o telefone abre teclado numérico"
 it("resultado Perdido exige motivo no modal de Contatos", async () => {
   const act = vi.fn(async () => ({ ok: true }));
   render(<Contacts {...props()} state={fixture()} act={act} />);
-  fireEvent.click(screen.getByRole("button", { name: /Resultado/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Registrar resultado de Empresa" }));
   const reason = screen.getByLabelText(/Motivo/) as HTMLTextAreaElement;
   expect(reason.required).toBe(false);
   fireEvent.change(screen.getByLabelText("Resultado"), { target: { value: "lost" } });
@@ -352,4 +352,10 @@ it("filtra contatos por retorno: vencido, hoje, próximos 7 dias e sem retorno",
   fireEvent.change(select, { target: { value: "none" } });
   expect(names()).toHaveLength(1);
   expect(screen.getByText(/Filtros \(1 ativos\)/)).toBeTruthy();
+});
+it("ações de cada linha de Contatos têm nome acessível com o contato", () => {
+  render(<Contacts {...props()} state={fixture()} act={vi.fn()} />);
+  expect(screen.getAllByRole("button", { name: "Registrar resultado de Empresa" })).toHaveLength(1);
+  expect(screen.getAllByRole("button", { name: "Editar contato Empresa" })).toHaveLength(1);
+  expect(screen.getAllByRole("button", { name: "Abrir ficha de Empresa" })).toHaveLength(1);
 });
