@@ -245,6 +245,8 @@ html[data-theme="dark"] body {
 .app-shell .panel-body textarea { min-height: 96px; }
 /* Notas de pesquisa têm várias linhas: preservar quebras e deixar a caixa crescer. */
 .app-shell .note-view { white-space: pre-wrap; overflow-wrap: anywhere; }
+.app-shell .tag-list { display: flex; flex-wrap: wrap; min-width: 0; }
+.app-shell .tag-list .tag { overflow-wrap: anywhere; max-width: 100%; }
 .app-shell textarea.grow { field-sizing: content; max-height: 55vh; }
 .app-shell .panel-body form .btn, .app-shell .panel-body form button[type="submit"] { justify-self: start; }
 

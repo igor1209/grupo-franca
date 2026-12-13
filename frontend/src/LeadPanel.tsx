@@ -20,6 +20,7 @@ export function LeadPanel({lead,state,manager,act,busy,edit,remove,block,close}:
   useEffect(()=>{const back=document.activeElement as HTMLElement|null;heading.current?.focus();return()=>{if(back?.isConnected)back.focus();};},[lead.id]);
   const stage=state.team?.stages[lead.id],stageLabel=lead.blocked?'Não contatar':state.team?.stage_labels[stage||'']||state.phases[lead.phase]||'';
   const owner=state.workspace.meta[lead.id]?.owner||state.user?.name||'';
+  const tags=(state.workspace.meta[lead.id]?.tags||'').split(';').map(t=>t.trim()).filter(Boolean);
   const link=!lead.blocked&&whatsappLink(lead.contact);
   const luiza=state.luiza_info?.[lead.id];
   const reason=(state as State&{commercial?:{profiles?:Record<string,{reason?:string}>}}).commercial?.profiles?.[lead.id]?.reason||'';
@@ -32,6 +33,7 @@ export function LeadPanel({lead,state,manager,act,busy,edit,remove,block,close}:
         <Row label="Telefone">{lead.contact||'—'}</Row>
         <Row label="Origem">{ORIGIN[lead.origin]||lead.origin}{lead.target?` · ${lead.target}`:''}</Row>
         <Row label="Responsável">{owner||'—'}</Row>
+        {tags.length>0&&<Row label="Tags"><span className="tag-list" aria-label="Tags" title={tags.join('; ')}>{tags.slice(0,6).map((t,i)=><span key={i} className="tag">{t}</span>)}{tags.length>6&&<span className="tag">+{tags.length-6}</span>}</span></Row>}
       </section>
       <section><h3>Funil</h3>
         <Row label="Etapa"><span className="status neutral" data-tone={lead.blocked?'lost':stage}>{stageLabel}</span></Row>

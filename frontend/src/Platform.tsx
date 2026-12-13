@@ -242,9 +242,10 @@ export function ContactForm({
             </select>:<input readOnly value={lead?(state.workspace.meta[lead.id]?.owner||state.user?.name||''):(state.user?.name||'')}/>}
           </label>
           <label>
-            Tags
-            <input
+            Tags (separadas por ;)
+            <textarea
               name="tags"
+              rows={2}
               maxLength={300}
               defaultValue={lead ? state.workspace.meta[lead.id]?.tags : ""}
             />

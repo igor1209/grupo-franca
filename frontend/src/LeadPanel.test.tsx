@@ -64,3 +64,16 @@ it("ficha sem retorno diz Sem retorno; bloqueado não mostra vencido", () => {
   renderPanel(other.lead, other.state);
   expect(screen.queryByText(/Vencido/)).toBeNull();
 });
+it("mostra as tags como selos na ficha", () => {
+  const { lead, state } = panelFixture();
+  state.workspace.meta["3"] = { tags: "a; b ;c;;", owner: "Gerente" };
+  renderPanel(lead, state);
+  const tags = screen.getByLabelText("Tags").querySelectorAll(".tag");
+  expect([...tags].map((t) => t.textContent)).toEqual(["a", "b", "c"]);
+});
+it("mostra só 6 tags e o restante como +N", () => {
+  const { lead, state } = panelFixture();
+  state.workspace.meta["3"] = { tags: "1;2;3;4;5;6;7;8", owner: "Gerente" };
+  renderPanel(lead, state);
+  expect(screen.getByText("+2")).toBeTruthy();
+});
