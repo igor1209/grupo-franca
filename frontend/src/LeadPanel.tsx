@@ -14,7 +14,10 @@ function Row({label,children}:{label:string;children:React.ReactNode}){
 
 /** Ficha do contato em painel lateral de 400 px (não bloqueia a lista), como no Twenty. */
 export function LeadPanel({lead,state,manager,act,busy,edit,remove,block,close}:{lead:Lead;state:State;manager:boolean;act:Action;busy:boolean;edit:(l:Lead)=>void;remove:(l:Lead)=>void;block:(l:Lead)=>void;close:()=>void}){
-  useEffect(()=>{const key=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]'))close();};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[close]);
+  useEffect(()=>{const key=(e:KeyboardEvent)=>{if(e.key!=='Escape'||document.querySelector('dialog[open]'))return;
+    // Esc num campo (nota, data, seletor) é do campo: não fecha a ficha nem some com o texto digitado.
+    if(e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable]'))return;
+    close();};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[close]);
   // Foco vai para a ficha ao abrir outro contato e volta para onde estava ao fechar.
   const heading=useRef<HTMLHeadingElement>(null);
   useEffect(()=>{const back=document.activeElement as HTMLElement|null;heading.current?.focus();return()=>{if(back?.isConnected)back.focus();};},[lead.id]);

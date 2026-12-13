@@ -107,3 +107,12 @@ it("etapa fica travada sem permissão de mover ou com contato bloqueado", () => 
   renderPanel(other.lead, other.state);
   expect((screen.getByLabelText("Etapa") as HTMLSelectElement).disabled).toBe(true);
 });
+it("Esc dentro de um campo não fecha a ficha; fora dele fecha", () => {
+  const { lead, state } = panelFixture();
+  const close = vi.fn();
+  render(<LeadPanel lead={lead} state={state} manager act={vi.fn(async () => ({ ok: true }))} busy={false} edit={vi.fn()} remove={vi.fn()} block={vi.fn()} close={close} />);
+  fireEvent.keyDown(screen.getByLabelText("Notas internas"), { key: "Escape" });
+  expect(close).not.toHaveBeenCalled();
+  fireEvent.keyDown(screen.getByRole("heading", { name: "Bia" }), { key: "Escape" });
+  expect(close).toHaveBeenCalledTimes(1);
+});
