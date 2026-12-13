@@ -112,6 +112,11 @@ class MigrationAPITests(unittest.TestCase):
         self.assertEqual(self.post({'action':'create','name':'Lixo','contact':'<script>'}).status_code,400)
         self.assertEqual(self.post({'action':'create','name':'x'*161}).status_code,400)
 
+    def test_action_with_huge_id_and_bad_mapping_returns_400(self):
+        self.assertEqual(self.post({'action':'notes','id':10**30,'notes':'x'}).status_code,400)
+        self.assertEqual(self.post({'action':'gf_import_preview','csv':'Nome\nAna','mapping':['x']}).status_code,400)
+        self.assertEqual(self.post({'action':'gf_import_preview','csv':'Nome\nAna','mapping':{'name':5}}).status_code,400)
+
     def test_overdue_followup_does_not_block_saving_notes(self):
         with closing(sqlite3.connect(main.DB)) as db, db:
             db.execute("UPDATE leads SET followup='2020-01-01T10:00:00' WHERE id=?",(self.lid,))

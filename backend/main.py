@@ -498,6 +498,8 @@ def action(data: dict, request: Request):
         if 'locked' in str(exc) or 'busy' in str(exc):
             return JSONResponse(BUSY,503,headers={'Retry-After':'2'})
         return JSONResponse({'error':'Não foi possível concluir a operação.'},400)
+    except OverflowError:  # id acima do inteiro do SQLite
+        return JSONResponse({'error':'Número fora do intervalo aceito.'},400)
     except (ValueError,KeyError,TypeError,sqlite3.Error) as exc:
         return JSONResponse({'error':str(exc) if isinstance(exc,ValueError) else 'Não foi possível concluir a operação.'},400)
     except (OSError,imaplib.IMAP4.error,http.client.HTTPException):

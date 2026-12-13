@@ -397,6 +397,8 @@ class GrowthStore(WorkspaceStore):
             if len(headers) != len(set(headers)) or not headers:
                 raise ValueError('Cabeçalhos vazios ou repetidos.')
             mapping = data.get('mapping') or {key: next((h for h in headers if norm(h) in names), '') for key, names in ALIASES.items()}
+            if not isinstance(mapping, dict) or not all(isinstance(v, str) for v in mapping.values()):
+                raise ValueError('Mapeamento de colunas inválido.')
             rows, seen = [], set()
             for number, raw in enumerate(reader, 2):
                 if number > 501:
