@@ -150,6 +150,14 @@ class AgentAPITests(unittest.TestCase):
             ferramentas.importar_leads(args)
         self.assertIn('separador', str(ctx.exception.code))
 
+    def test_csv_standard_without_email_only_when_asked(self):
+        import ferramentas
+        row = {'contato': '(81) 98888-7777', 'email': '', 'site': 'sem site'}
+        self.assertEqual(ferramentas.lead_padrao(row), ['sem e-mail'])
+        self.assertEqual(ferramentas.lead_padrao(row, email=False), [])
+        self.assertEqual(len(ferramentas.lead_padrao({**row, 'site': ''}, email=False)), 1)
+        self.assertEqual(len(ferramentas.lead_padrao({**row, 'contato': ''}, email=False)), 1)
+
     def propose(self, valor, evidencias=None, token=None, lid=None):
         body = {'lead_id': lid or self.lid, 'tipo': 'temperatura', 'valor': valor,
                 'justificativa': 'Fatos informados sustentam a temperatura.',
