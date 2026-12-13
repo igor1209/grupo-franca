@@ -286,6 +286,16 @@ class CommercialTests(unittest.TestCase):
                 self.run_action('gf_mail_send', mail=pending, confirmed=True)
         self.assertEqual(self.store.db.execute('SELECT status FROM gf_mail WHERE id=?', (pending,)).fetchone()[0], 'unknown')
 
+    def test_first_draft_uses_company_and_outbound_text(self):
+        config = self.store.config()
+        config['company'] = 'Acme'
+        self.store.save_config(config)
+        self.store.update(self.lid, origin='Inbound')
+        mid = self.run_action('gf_mail_draft', id=self.lid, mode='ai')['id']
+        row = self.store.db.execute('SELECT subject,body FROM gf_mail WHERE id=?', (mid,)).fetchone()
+        self.assertIn('Acme', row['subject'])
+        self.assertEqual(row['body'], config['outbound'])
+
     def test_new_inbound_invalidates_old_draft(self):
         self.smtp_ready()
         pending = self.draft()

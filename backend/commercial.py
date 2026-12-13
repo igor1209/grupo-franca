@@ -997,19 +997,21 @@ class GrowthService(CommercialService):
         result = {}
         if mode == 'ai':
             if not inbound:
-                body = store.config()[lead['origin'].lower()]
+                # Primeiro e-mail sem mensagem recebida é sempre abordagem: o texto de recepção ("Obrigada pelo contato")
+                # só faz sentido como resposta.
+                body = store.config()['outbound']
             else:
                 if store.db.execute("SELECT id FROM gf_mail WHERE based_on=? AND direction='out' AND status='sent'", (basis,)).fetchone():
                     raise ValueError('A França IA já respondeu esta mensagem.')
                 result = ai.plan(store, lid, inbound['body'])
                 body = result['answer']
                 if lead['origin']=='Inbound' and not store.db.execute("SELECT 1 FROM gf_mail WHERE lead_id=? AND direction='out' AND status='sent'", (lid,)).fetchone():
-                    body = 'Olá! Sou a assistente virtual do Grupo França. ' + body
+                    body = 'Olá! Sou a assistente virtual da empresa ' + store.config()['company'] + '. ' + body
         elif mode == 'manual':
             body = str(data.get('body', '')).strip()
         else:
             raise ValueError('Tipo de rascunho inválido.')
-        subject = str(data.get('subject', '')).strip() or ('Re: ' + inbound['subject'] if inbound else 'Grupo França · Conversa comercial')
+        subject = str(data.get('subject', '')).strip() or ('Re: ' + inbound['subject'] if inbound else store.config()['company'] + ' · Conversa comercial')
         if not body or len(body) > 16000 or len(subject) > 200 or '\r' in subject or '\n' in subject:
             raise ValueError('Confira o assunto e a mensagem do rascunho.')
         mid = uuid.uuid4().hex
