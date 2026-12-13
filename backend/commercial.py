@@ -30,7 +30,13 @@ ALIASES = {
     'source': ('fonte', 'fonte de captacao', 'source'),
     'origin': ('origem', 'origin'), 'target': ('publico', 'perfil', 'target'),
     'owner': ('responsavel', 'owner'), 'tags': ('tags', 'etiquetas'),
+    'notes': ('notas', 'notes', 'observacao', 'observacoes', 'obs'),
 }
+FIELD_LABELS = {'name': 'Nome', 'company': 'Empresa', 'contact': 'Telefone / contato', 'email': 'E-mail',
+                'segment': 'Segmento', 'source': 'Fonte', 'origin': 'Origem', 'target': 'Público',
+                'owner': 'Responsável', 'tags': 'Tags', 'notes': 'Notas'}
+NOTES_MAX = 2000
+FIELD_MAX = {'tags': 300, 'notes': NOTES_MAX}
 
 
 def identity(value):
@@ -332,8 +338,9 @@ class GrowthStore(WorkspaceStore):
         clean = {key: str(values.get(key, '')).strip() for key in ALIASES}
         if not (clean['name'] or clean['company']):
             raise ValueError('Informe o nome ou a empresa.')
-        if any(len(value) > (300 if key == 'tags' else 160) for key, value in clean.items()):
-            raise ValueError('Campos de cadastro excedem o tamanho permitido.')
+        for key, value in clean.items():
+            if len(value) > FIELD_MAX.get(key, 160):
+                raise ValueError(f'O campo {FIELD_LABELS[key]} ({key}) excede {FIELD_MAX.get(key, 160)} caracteres.')
         clean['origin'] = clean['origin'].capitalize() or 'Outbound'
         clean['target'] = clean['target'].upper() or 'Ambos'
         if clean['target'] == 'AMBOS':
@@ -350,10 +357,10 @@ class GrowthStore(WorkspaceStore):
         return clean
 
     def insert_profile(self, row):
-        cursor = self.db.execute('''INSERT INTO leads(name,company,contact,contact_key,origin,target,phase,created,updated)
-          VALUES (?,?,?,?,?,?,?,?,?)''', (row['name'], row['company'], row['contact'] or row['email'],
+        cursor = self.db.execute('''INSERT INTO leads(name,company,contact,contact_key,origin,target,phase,notes,created,updated)
+          VALUES (?,?,?,?,?,?,?,?,?,?)''', (row['name'], row['company'], row['contact'] or row['email'],
           contact_key(row['contact'] or row['email']), row['origin'], row['target'],
-          'opening' if row['origin'] == 'Outbound' else 'need', stamp(), stamp()))
+          'opening' if row['origin'] == 'Outbound' else 'need', row.get('notes', ''), stamp(), stamp()))
         lid = cursor.lastrowid
         self.db.execute('INSERT INTO lead_meta(lead_id,tags,owner) VALUES (?,?,?)', (lid, row['tags'], row['owner']))
         self.db.execute('INSERT INTO gf_profiles(lead_id,email,segment,source) VALUES (?,?,?,?)', (lid, row['email'], row['segment'], row['source']))

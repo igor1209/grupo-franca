@@ -78,6 +78,17 @@ class CommercialTests(unittest.TestCase):
             self.store.db.set_trace_callback(None)
         self.assertLess(len(queries),10)
 
+    def test_import_maps_observation_column_to_notes(self):
+        preview = self.run_action('gf_import_preview', csv='Nome,E-mail,Observação\nBia,bia@example.test,"Pesquisa:\nsem site"')
+        self.assertEqual(preview['mapping']['notes'], 'Observação')
+        lid = self.run_action('gf_import_commit', batch=preview['batch'])['ids'][0]
+        self.assertEqual(self.store.lead(lid)['notes'], 'Pesquisa:\nsem site')
+
+    def test_profile_size_error_names_the_field(self):
+        preview = self.run_action('gf_import_preview', csv='Nome,E-mail,Tags\nBia,bia@example.test,' + 'x' * 301)
+        self.assertIn('Tags', preview['rows'][0]['reason'])
+        self.assertIn('300', preview['rows'][0]['reason'])
+
     def test_import_rechecks_duplicates_created_after_preview(self):
         preview = self.run_action('gf_import_preview', csv='Nome,E-mail\nBia,bia@example.test')
         self.run_action('gf_profile', name='Bia já cadastrada', email='bia@example.test')

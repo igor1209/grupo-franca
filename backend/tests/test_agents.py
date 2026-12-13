@@ -8,6 +8,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from backend import main, agents
+from backend.commercial import NOTES_MAX
 from backend.team import AccessError, TeamStore, authorize
 from backend.temperature import temperature
 
@@ -80,6 +81,31 @@ class AgentAPITests(unittest.TestCase):
         with patch.object(agents, 'MAX_DIA', 1):
             r = self.ag('post', '/leads', luiza, json={'leads': [{**good, 'company': 'Y', 'contact': '(81) 3333-5555'}]})
         self.assertEqual(r.json()['created'], 0)
+
+    def test_create_leads_reports_unknown_fields_and_keeps_notes(self):
+        luiza = self.token('luiza', (agents.CREATE_SCOPE,))
+        base = {'company': 'Padaria N', 'contact': '(81) 3333-6666', 'source': 'mapa'}
+        body = {'leads': [{**base, 'notes': 'Linha 1\nLinha 2'},
+                          {**base, 'company': 'Outra', 'contact': '(81) 3333-7777', 'foo': 'x'},
+                          {**base, 'company': 'Longa', 'contact': '(81) 3333-8888', 'notes': 'x' * (NOTES_MAX + 1)}]}
+        r = self.ag('post', '/leads', luiza, json=body)
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertEqual(r.json()['created'], 1)
+        motivos = {i['item']: i['motivo'] for i in r.json()['skipped']}
+        self.assertIn('foo', motivos[2])
+        self.assertIn('notes', motivos[3])
+        with self.db() as db:
+            self.assertEqual(db.execute('SELECT notes FROM leads WHERE id=?', (r.json()['ids'][0],)).fetchone()[0], 'Linha 1\nLinha 2')
+
+    def test_create_leads_rejects_non_text_fields(self):
+        luiza = self.token('luiza', (agents.CREATE_SCOPE,))
+        body = {'leads': [{'name': {'x': 1}, 'contact': ['(81) 3333-4444'], 'source': 'mapa'},
+                          {'company': 'Tags', 'contact': '(81) 3333-9999', 'source': 'mapa', 'tags': 5}]}
+        r = self.ag('post', '/leads', luiza, json=body)
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertEqual(r.json()['created'], 0)
+        self.assertIn('texto', r.json()['skipped'][0]['motivo'])
+        self.assertIn('tags', r.json()['skipped'][1]['motivo'])
 
     def test_csv_standard_requires_phone_email_and_no_site(self):
         import ferramentas
