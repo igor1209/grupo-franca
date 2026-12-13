@@ -140,6 +140,16 @@ class AgentAPITests(unittest.TestCase):
         for bad in ({'contato': ''}, {'contato': 'a@x.com.br'}, {'email': ''}, {'site': 'https://x.com.br'}, {'site': ''}):
             self.assertEqual(len(ferramentas.lead_padrao({**ok, **bad})), 1, bad)
 
+    def test_import_script_explains_csv_without_separator(self):
+        import argparse
+        import ferramentas
+        (self.base / 'uma.csv').write_text('Nome\nAna\nBia\n', encoding='utf-8')
+        (self.base / 'token').write_text('x', encoding='utf-8')
+        args = argparse.Namespace(csv=self.base / 'uma.csv', token_arquivo=self.base / 'token')
+        with patch.dict('os.environ', {'GF_CRM_URL': 'http://127.0.0.1:9'}), self.assertRaises(SystemExit) as ctx:
+            ferramentas.importar_leads(args)
+        self.assertIn('separador', str(ctx.exception.code))
+
     def propose(self, valor, evidencias=None, token=None, lid=None):
         body = {'lead_id': lid or self.lid, 'tipo': 'temperatura', 'valor': valor,
                 'justificativa': 'Fatos informados sustentam a temperatura.',
