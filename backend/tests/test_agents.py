@@ -107,6 +107,19 @@ class AgentAPITests(unittest.TestCase):
         self.assertIn('texto', r.json()['skipped'][0]['motivo'])
         self.assertIn('tags', r.json()['skipped'][1]['motivo'])
 
+    def test_agent_flood_does_not_throttle_panel(self):
+        for _ in range(305):
+            self.ag('get', '/leads', 'lixo')
+        self.assertEqual(self.client.get('/api/state', headers=self.headers).status_code, 200)
+        with self.db() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM gf_agent_audit WHERE agent='desconhecido'").fetchone()[0], 0)
+        self.assertEqual(self.ag('get', '/leads', 'lixo').status_code, 429)
+
+    def test_invalid_token_is_rejected_before_reading_the_body(self):
+        r = self.client.post('/api/agent/v1/leads', content=b'{nao json',
+                             headers={'Authorization': 'Bearer lixo', 'Content-Type': 'application/json'})
+        self.assertEqual(r.status_code, 401)
+
     def test_csv_standard_requires_phone_email_and_no_site(self):
         import ferramentas
         ok = {'contato': '(81) 3333-4444', 'email': 'a@x.com.br', 'site': 'sem site'}

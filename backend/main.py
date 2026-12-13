@@ -165,6 +165,9 @@ async def security_envelope(request: Request, call_next):
             # Por sessão e também por IP: trocar o cookie não escapa do limite.
             blocked=(limited(request,'action',session_key(request,DB),240,60)
                      or limited(request,'action-ip',client_key(request,DB),480,60))
+        elif path.startswith('/api/agent/'):
+            # Balde próprio: agente com defeito (ou processo sem credencial) não derruba o painel no mesmo IP.
+            blocked=limited(request,'agent',client_key(request,DB),120,60)
         elif path.startswith('/api/whatsapp/'):
             blocked=(limited(request,'whatsapp',session_key(request,DB),30,60)
                      or limited(request,'whatsapp-ip',client_key(request,DB),60,60))
