@@ -138,8 +138,10 @@ class Store:
         CREATE TABLE IF NOT EXISTS usage (
             id INTEGER PRIMARY KEY, created TEXT NOT NULL, provider TEXT NOT NULL,
             model TEXT NOT NULL, status TEXT NOT NULL, tokens INTEGER NOT NULL DEFAULT 0);
-        PRAGMA user_version=2;
         """)
+        # Gravar user_version sempre (mesmo igual) tomava a trava de escrita a cada abertura.
+        if self.db.execute("PRAGMA user_version").fetchone()[0] < 2:
+            self.db.execute("PRAGMA user_version=2")
         self.db.commit()
 
     def config(self):

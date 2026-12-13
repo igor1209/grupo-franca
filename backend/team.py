@@ -172,11 +172,14 @@ class TeamStore(GrowthStore):
             with self.db:
                 self.db.execute("ALTER TABLE team_sessions ADD COLUMN device TEXT NOT NULL DEFAULT 'Desconhecido'")
         manager = self.db.execute("SELECT id FROM team_users WHERE role='manager'").fetchone()
-        if manager:
+        self.db.execute('CREATE TABLE IF NOT EXISTS team_migrations (name TEXT PRIMARY KEY)')
+        # Só grava se houver contato sem carteira ou migração pendente: abrir o store não toma a trava de escrita.
+        if manager and self.db.execute('''SELECT 1 WHERE EXISTS (SELECT 1 FROM leads l WHERE NOT EXISTS (SELECT 1 FROM team_assignments a WHERE a.lead_id=l.id))
+              OR EXISTS (SELECT 1 FROM leads l WHERE NOT EXISTS (SELECT 1 FROM lead_meta m WHERE m.lead_id=l.id))
+              OR NOT EXISTS (SELECT 1 FROM team_migrations WHERE name='manual_pipeline_1_5')''').fetchone():
             with self.db:
                 self.db.execute('INSERT OR IGNORE INTO team_assignments SELECT id,? FROM leads', (manager['id'],))
                 self.db.execute('INSERT OR IGNORE INTO lead_meta(lead_id,owner) SELECT id,? FROM leads', (self.default_owner(),))
-                self.db.execute('CREATE TABLE IF NOT EXISTS team_migrations (name TEXT PRIMARY KEY)')
                 if not self.db.execute("SELECT 1 FROM team_migrations WHERE name='manual_pipeline_1_5'").fetchone():
                     # Preserve the visible legacy stage once; subsequent changes are manual.
                     for lead in self.leads():
