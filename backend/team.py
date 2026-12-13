@@ -389,6 +389,9 @@ class TeamStore(GrowthStore):
             if reason is not None:
                 self.db.execute('UPDATE gf_profiles SET reason=? WHERE lead_id=?',(reason,lid))
             self.db.execute('UPDATE leads SET updated=? WHERE id=?',(stamp(),lid))
+            if stage == 'contacted' and not lead['followup']:
+                # Regra do dono: 3 dias sem resposta = sem seguimento. O retorno marca esse prazo.
+                self.db.execute('UPDATE leads SET followup=? WHERE id=?',((now()+timedelta(days=3)).isoformat(timespec='seconds'),lid))
             self.db.execute('INSERT INTO team_audit(actor_id,lead_id,action,detail,created) VALUES (?,?,?,?,?)',
                             (user['id'],lid,'team_move',json.dumps(detail),stamp()))
             if stage in ('won','qualified'):
