@@ -4,7 +4,7 @@ import { api, csv, date, plural } from "./api";
 import { LuizaFunnel } from "./LuizaFunnel";
 import { Avatar, Button, Donut, Empty, Header, LostReason, Modal, NewButton, Temperature, useConfirm } from "./components";
 const DONUT_COLORS = ["var(--tag-gray)", "var(--tag-sky)", "var(--tag-purple)", "var(--tag-turquoise)", "var(--tag-yellow)", "var(--tag-green)", "var(--tag-red)"];
-import { can, commercialStage, followupStatus, type Action, type State, type User } from "./types";
+import { can, commercialStage, FOLLOWUP_FILTERS, followupStatus, matchFollowup, type Action, type State, type User } from "./types";
 
 type Props = { state: State; act: Action; busy: boolean };
 const stages: Record<string, string> = {
@@ -177,6 +177,7 @@ export function SalesPipeline({
     [over, setOver] = useState(""),
     [q, setQ] = useState(""),
     [owner, setOwner] = useState(""),
+    [followup, setFollowup] = useState(""),
     [losing, setLosing] = useState<number | null>(null);
   const labels = state.team?.stage_labels || stages;
   const rows = state.leads.filter(
@@ -184,7 +185,8 @@ export function SalesPipeline({
       (l.name + " " + l.company + " " + l.contact)
         .toLowerCase()
         .includes(q.toLowerCase()) &&
-      (!owner || state.team?.assignments[l.id] === Number(owner)),
+      (!owner || state.team?.assignments[l.id] === Number(owner)) &&
+      matchFollowup(l, state.now, followup),
   );
   async function move(id: number, key: string) {
     // Perdido exige motivo: abre o modal em vez de mover direto.
@@ -209,6 +211,10 @@ export function SalesPipeline({
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
+        <select aria-label="Filtrar por retorno" value={followup} onChange={(e) => setFollowup(e.target.value)}>
+          <option value="">Retorno: todos</option>
+          {Object.entries(FOLLOWUP_FILTERS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select>
         {state.user?.role === "manager" && (
           <select
             aria-label="Filtrar responsável"

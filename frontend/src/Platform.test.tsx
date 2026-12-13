@@ -329,3 +329,27 @@ it("exporta Notas, Retorno e Motivo alinhados ao cabeçalho", () => {
   expect(header).toContain("Motivo");
   expect(header.length).toBe(rows[0].length);
 });
+it("filtra contatos por retorno: vencido, hoje, próximos 7 dias e sem retorno", () => {
+  const state = fixture();
+  state.now = "2030-11-10T10:00:00";
+  const base = state.leads[0];
+  state.leads = [
+    { ...base, id: 1, name: "Vencido", company: "Vencido", followup: "2030-11-09T09:00:00" },
+    { ...base, id: 2, name: "Hoje", company: "Hoje", followup: "2030-11-10T15:00:00" },
+    { ...base, id: 3, name: "Semana", company: "Semana", followup: "2030-11-14T09:00:00" },
+    { ...base, id: 4, name: "Nenhum", company: "Nenhum", followup: "" },
+  ];
+  render(<Contacts {...props()} state={state} act={vi.fn()} />);
+  const select = screen.getByLabelText("Retorno") as HTMLSelectElement;
+  const names = () => screen.getAllByRole("row").slice(1).map((r) => r.textContent || "");
+  fireEvent.change(select, { target: { value: "overdue" } });
+  expect(names()).toHaveLength(1);
+  expect(names()[0]).toContain("Vencido");
+  fireEvent.change(select, { target: { value: "today" } });
+  expect(names()[0]).toContain("Hoje");
+  fireEvent.change(select, { target: { value: "week" } });
+  expect(names().map((n) => n.includes("Hoje") || n.includes("Semana"))).toEqual([true, true]);
+  fireEvent.change(select, { target: { value: "none" } });
+  expect(names()).toHaveLength(1);
+  expect(screen.getByText(/Filtros \(1 ativos\)/)).toBeTruthy();
+});

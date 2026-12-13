@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {IconArrowUpRight as ArrowUpRight,IconBrain as BrainCircuit,IconCheck as Check,IconDownload as Download,IconFileUpload as FileUp,IconMail as Mail,IconPencil as Pencil,IconRefresh as RefreshCw,IconDeviceFloppy as Save,IconSend as Send,IconTrash as Trash2} from '@tabler/icons-react';
 export {VisualAgenda as Agenda} from './VisualAgenda';
-import {can,commercialStage,COMMERCIAL_STAGES,ORIGIN} from "./types";
+import {can,commercialStage,COMMERCIAL_STAGES,FOLLOWUP_FILTERS,matchFollowup,ORIGIN} from "./types";
 import type { Action, Lead, State } from "./types";
 import {
   Avatar,
@@ -474,6 +474,7 @@ export function Contacts({
     [owner, setOwner] = useState(""),
     [origin, setOrigin] = useState(""),
     [stage, setStage] = useState(""),
+    [followup, setFollowup] = useState(""),
     [page, setPage] = useState(0),
     [importing, setImporting] = useState(false),
     [outcomeLead, setOutcomeLead] = useState<Lead | null>(null),
@@ -489,6 +490,7 @@ export function Contacts({
       (!owner || (meta?.owner || "Sem responsável") === owner) &&
       (!origin || lead.origin === origin) &&
       (!stage || commercialStage(state,lead) === stage) &&
+      matchFollowup(lead, state.now, followup) &&
       `${lead.name} ${lead.company} ${lead.contact} ${p.email || ""} ${meta?.tags || ""}`
         .toLowerCase()
         .includes(query.toLowerCase())
@@ -575,7 +577,7 @@ export function Contacts({
           value={query}
           onChange={(value) => choose(setQuery, value)}
         />
-        <details className="contact-filters"><summary>Filtros{[segment,source,owner,origin,stage].filter(Boolean).length?` (${[segment,source,owner,origin,stage].filter(Boolean).length} ativos)`:''}</summary><div className="gf-filters">
+        <details className="contact-filters"><summary>Filtros{[segment,source,owner,origin,stage,followup].filter(Boolean).length?` (${[segment,source,owner,origin,stage,followup].filter(Boolean).length} ativos)`:''}</summary><div className="gf-filters">
           {(
             [
               ["Segmento", segment, setSegment, "segment"],
@@ -615,6 +617,10 @@ export function Contacts({
                 {label}
               </option>
             ))}
+          </select>
+          <select aria-label="Retorno" value={followup} onChange={(event) => choose(setFollowup, event.target.value)}>
+            <option value="">Retorno: todos</option>
+            {Object.entries(FOLLOWUP_FILTERS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select>
         </div></details>
         {rows.length ? (

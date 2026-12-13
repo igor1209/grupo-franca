@@ -337,3 +337,14 @@ it("cartão do funil mostra retorno vencido", () => {
   render(<SalesPipeline state={state} act={vi.fn()} busy={false} open={vi.fn()} newContact={vi.fn()} />);
   expect(screen.getByText("Retorno vencido").className).toContain("overdue");
 });
+it("funil filtra por retorno vencido", () => {
+  const state = fixture();
+  state.leads = [
+    { ...state.leads[0], id: 8, name: "Ana", followup: "2030-10-30T09:00:00" },
+    { ...state.leads[0], id: 9, name: "Caio", followup: "" },
+  ];
+  render(<SalesPipeline state={state} act={vi.fn()} busy={false} open={vi.fn()} newContact={vi.fn()} />);
+  fireEvent.change(screen.getByLabelText("Filtrar por retorno"), { target: { value: "overdue" } });
+  expect(screen.queryByText("Caio")).toBeNull();
+  expect(screen.getByText("Ana")).toBeTruthy();
+});
