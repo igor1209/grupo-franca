@@ -160,6 +160,7 @@ class GrowthStore(WorkspaceStore):
           segment TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT '', goal TEXT NOT NULL DEFAULT '',
           timing TEXT NOT NULL DEFAULT '', qualified INTEGER NOT NULL DEFAULT 0,
           outcome TEXT NOT NULL DEFAULT 'open', reason TEXT NOT NULL DEFAULT '');
+        CREATE INDEX IF NOT EXISTS gf_profiles_email ON gf_profiles(lower(email)) WHERE email <> '';
         CREATE TABLE IF NOT EXISTS gf_events (
           id INTEGER PRIMARY KEY, lead_id INTEGER NOT NULL REFERENCES leads(id), kind TEXT NOT NULL,
           mode TEXT NOT NULL, acquisition TEXT NOT NULL, created TEXT NOT NULL);
@@ -320,17 +321,33 @@ class GrowthStore(WorkspaceStore):
             self.db.execute("UPDATE gf_mail SET status='cancelled',error='Contato bloqueado',updated=? WHERE lead_id=? AND status IN ('draft','failed')", (stamp(), lid))
 
     def duplicate(self, row, exclude=0):
-        keys = {identity(row.get(key, '')) for key in ('contact', 'email')} - {''}
-        # Uma consulta só (antes: uma por contato), na mesma ordem de leads().
-        rows = self.db.execute("SELECT l.id,l.contact,l.company,l.name,COALESCE(p.email,'') AS email FROM leads l "
-                               "LEFT JOIN gf_profiles p ON p.lead_id=l.id ORDER BY l.updated DESC,l.id DESC")
-        for lead in rows:
-            if lead['id'] == exclude:
-                continue
-            info = lead
-            if keys & ({identity(lead['contact']), identity(info['email'])} - {''}):
-                return lead['id']
-            if not keys and not (lead['contact'] or info['email']) and norm(row.get('company', '')) and norm(row.get('company', '')) == norm(lead['company']) and norm(row.get('name', '')) == norm(lead['name']):
+        # Busca pelos índices (leads.contact_key e e-mail do perfil), sem varrer a base inteira.
+        # contact_key guarda os dígitos crus; identity() acrescenta 55 a números de 10/11 dígitos.
+        contacts, emails = set(), set()
+        for key in {identity(row.get(name, '')) for name in ('contact', 'email')} - {''}:
+            kind, value = key.split(':', 1)
+            contacts.add(value)
+            if kind == 'email':
+                emails.add(value)
+            elif value.startswith('55') and len(value) - 2 in (10, 11):
+                contacts.add(value[2:])
+        if contacts:
+            ids = {r[0] for r in self.db.execute(
+                "SELECT id FROM leads WHERE contact_key<>'' AND contact_key IN (%s)" % ','.join('?' * len(contacts)), [*contacts])}  # noqa: S608
+            if emails:
+                ids |= {r[0] for r in self.db.execute(
+                    "SELECT lead_id FROM gf_profiles WHERE email<>'' AND lower(email) IN (%s)" % ','.join('?' * len(emails)), [*emails])}  # noqa: S608
+            ids.discard(exclude)
+            if not ids:
+                return None
+            # Mesma ordem de leads(): o mais recente primeiro.
+            return self.db.execute('SELECT id FROM leads WHERE id IN (%s) ORDER BY updated DESC,id DESC LIMIT 1' % ','.join('?' * len(ids)), [*ids]).fetchone()[0]  # noqa: S608
+        company, name = norm(row.get('company', '')), norm(row.get('name', ''))
+        if not company:
+            return None
+        for lead in self.db.execute("SELECT l.id,l.company,l.name FROM leads l LEFT JOIN gf_profiles p ON p.lead_id=l.id "
+                                    "WHERE l.contact='' AND COALESCE(p.email,'')='' AND l.id<>? ORDER BY l.updated DESC,l.id DESC", (exclude,)):
+            if company == norm(lead['company']) and name == norm(lead['name']):
                 return lead['id']
         return None
 

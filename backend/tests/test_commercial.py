@@ -89,6 +89,31 @@ class CommercialTests(unittest.TestCase):
         self.assertIn('Tags', preview['rows'][0]['reason'])
         self.assertIn('300', preview['rows'][0]['reason'])
 
+    def test_import_preview_scans_leads_once(self):
+        from backend import commercial
+        with self.store.db:
+            for i in range(300):
+                self.store.insert_profile(self.store.validate_profile({'name': 'C%d' % i, 'contact': '(81) 3%03d-%04d' % (i, i), 'source': 'x'}))
+        lines = ['Nome,Telefone'] + ['N%d,(81) 9%03d-%04d' % (i, i, i) for i in range(50)] + ['Dup,+55 81 3005-0005']
+        original, calls = commercial.identity, [0]
+        def counted(value):
+            calls[0] += 1
+            return original(value)
+        with patch.object(commercial, 'identity', counted):
+            preview = self.run_action('gf_import_preview', csv='\n'.join(lines))
+        self.assertLess(calls[0], 2000)
+        self.assertEqual(preview['rows'][-1]['status'], 'duplicate')
+        self.assertEqual([r['status'] for r in preview['rows'][:-1]], ['ready'] * 50)
+
+    def test_duplicate_matches_phone_with_or_without_country_code_and_profile_email(self):
+        other = self.run_action('gf_profile', name='Bia', company='Outra', contact='+55 81 98888-7777', source='x')['id']
+        self.assertEqual(self.store.duplicate({'contact': '(81) 98888-7777'}), other)
+        self.assertEqual(self.store.duplicate({'contact': '81988887777'}, exclude=other), None)
+        self.assertEqual(self.store.duplicate({'email': 'ANA@example.test'}), self.lid)
+        self.assertEqual(self.store.duplicate({'contact': '5581999990000'}), self.lid)
+        self.run_action('gf_profile', name='Sem', company='Contato Nenhum', source='x')
+        self.assertIsNotNone(self.store.duplicate({'name': 'sem', 'company': 'contato nenhum'}))
+
     def test_import_rechecks_duplicates_created_after_preview(self):
         preview = self.run_action('gf_import_preview', csv='Nome,E-mail\nBia,bia@example.test')
         self.run_action('gf_profile', name='Bia já cadastrada', email='bia@example.test')
