@@ -256,3 +256,16 @@ it('em telas até 1180 px a ficha fica por cima e o fundo fica inerte',async()=>
  await screen.findByRole('heading',{name:'Ana'});
  expect(document.querySelector('.main-shell')?.hasAttribute('inert')).toBe(true);
 });
+it('com telefonia desligada, Retornos não mostra a seção de voz nem consulta a API de voz; contador vencido tem rótulo',async()=>{
+ const {data}=setup();
+ (data as State&{telephony_hold?:boolean}).telephony_hold=true;
+ data.leads.push({id:2,name:'Bia',company:'Loja',contact:'(81) 3333-4444',origin:'Outbound',target:'B2B',phase:'opening',need:'',notes:'',followup:'2026-10-28T09:00:00',paused:0,blocked:0,created:data.now,updated:data.now});
+ render(<App/>);await screen.findByRole('heading',{name:'Visão geral'});
+ expect(screen.getByLabelText('1 retorno vencido')).toBeTruthy();
+ const nav=within(screen.getByRole('navigation',{name:'Menu principal'}));
+ await userEvent.click(nav.getByRole('button',{name:/Retornos/}));
+ expect(await screen.findByRole('heading',{name:'Retornos'})).toBeTruthy();
+ expect(screen.queryByText(/Retornos de voz/)).toBeNull();
+ const fetched=(globalThis.fetch as unknown as {mock:{calls:[string][]}}).mock.calls.map(c=>String(c[0]));
+ expect(fetched.some(p=>p.startsWith('/api/voice'))).toBe(false);
+});
