@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
-from backend import main, agents
+from backend import main, agents, database
 from backend.commercial import NOTES_MAX
 from backend.team import AccessError, TeamStore, authorize
 from backend.temperature import temperature
@@ -119,6 +119,19 @@ class AgentAPITests(unittest.TestCase):
         r = self.client.post('/api/agent/v1/leads', content=b'{nao json',
                              headers={'Authorization': 'Bearer lixo', 'Content-Type': 'application/json'})
         self.assertEqual(r.status_code, 401)
+
+    def test_agent_routes_reject_huge_ids(self):
+        big = 10 ** 21
+        self.assertIn(self.ag('get', '/leads?after=%d' % big, self.classificador).status_code, (404, 422))
+        self.assertIn(self.ag('get', '/leads/%d' % big, self.classificador).status_code, (404, 422))
+        r = self.ag('post', '/proposals', self.classificador, json={'lead_id': big, 'tipo': 'temperatura', 'valor': 'quente',
+                                                                     'justificativa': 'x' * 20, 'evidencias': []})
+        self.assertIn(r.status_code, (404, 422))
+
+    def test_agent_route_database_lock_is_503(self):
+        with patch.object(agents, 'leads_page', side_effect=database.sqlite3.OperationalError('database is locked')):
+            r = self.ag('get', '/leads', self.classificador)
+        self.assertEqual(r.status_code, 503)
 
     def test_csv_standard_requires_phone_email_and_no_site(self):
         import ferramentas
