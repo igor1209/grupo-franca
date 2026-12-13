@@ -342,13 +342,12 @@ def state(request: Request):
         result['telephony_hold']=TELEPHONY_HOLD  # painel esconde discador e discagem enquanto a telefonia está desligada
         # ETag sem o relógio: nada mudou = 304 sem corpo (a atualização automática não rebaixa tudo).
         clock=result.pop('now')
-        response=JSONResponse(result)
-        tag='"'+hashlib.sha256(response.body).hexdigest()[:20]+'"'
+        body=JSONResponse(result).body  # serializa uma vez só; "now" entra no fim, fora do ETag
+        tag='"'+hashlib.sha256(body).hexdigest()[:20]+'"'
         if request.headers.get('if-none-match')==tag:
             return Response(status_code=304,headers={'ETag':tag,'X-SDR-Now':clock})
-        result['now']=clock
-        response=JSONResponse(result,headers={'ETag':tag})
-        return response
+        body=body[:-1]+(b',' if len(body)>2 else b'')+b'"now":'+json.dumps(clock).encode()+b'}'
+        return Response(body,media_type='application/json',headers={'ETag':tag})
     finally: store.db.close()
 
 @app.get('/api/calendar')
