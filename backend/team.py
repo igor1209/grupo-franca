@@ -224,6 +224,8 @@ class TeamStore(GrowthStore):
                  ('chrome/','Chrome'),('safari/','Safari')) if marker in agent),'Outro navegador')
         with self.db:
             self.db.execute('DELETE FROM team_sessions WHERE expires<? OR idle_expires<?', (current,current))
+            # Sessão única (decisão do dono): o novo login encerra as anteriores do mesmo usuário.
+            self.db.execute('DELETE FROM team_sessions WHERE user_id=?', (uid,))
             self.db.execute('''INSERT INTO team_sessions(token,user_id,expires,idle_expires,last_seen,mfa_verified,created,device)
                 VALUES (?,?,?,?,?,?,?,?)''',
                             (hashlib.sha256(token.encode()).hexdigest(), uid, current+12*3600,

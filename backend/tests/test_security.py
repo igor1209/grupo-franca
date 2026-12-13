@@ -92,21 +92,25 @@ class PasswordSecurityTests(unittest.TestCase):
             self.assertIsNone(store.current_user(token))
             store.db.close()
 
-    def test_session_inventory_and_remote_revocation(self):
+    def test_single_session_per_user(self):
+        # Decisão do dono: novo login encerra as sessões anteriores do mesmo usuário, e só dele.
         with tempfile.TemporaryDirectory() as temp:
             store=TeamStore(Path(temp)/'security.sqlite3')
             uid=store.setup('Long.Test.Password.2030')
+            with store.db:
+                other=store.db.execute("INSERT INTO team_users(name,username,password,role,permissions,created) VALUES ('Ana','ana','x','seller','[]',0)").lastrowid
+            colleague=store.session(other)
             first=store.session(uid,user_agent='Firefox/120')
             second=store.session(uid,user_agent='Chrome/120')
-            user=store.current_user(first)
-            active=store.sessions_for(user,first)
-            self.assertEqual(len(active),2)
-            self.assertEqual({entry['device'] for entry in active},{'Firefox','Chrome'})
-            other=next(entry for entry in active if not entry['current'])
-            store.revoke_session(user,other['id'])
-            self.assertIsNone(store.current_user(second))
-            self.assertIsNotNone(store.current_user(first))
+            self.assertIsNone(store.current_user(first))
+            user=store.current_user(second)
+            self.assertIsNotNone(user)
+            self.assertIsNotNone(store.current_user(colleague))
+            active=store.sessions_for(user,second)
+            self.assertEqual([(entry['device'],entry['current']) for entry in active],[('Chrome',True)])
             with self.assertRaises(ValueError): store.revoke_session(user,'../invalid')
+            store.revoke_session(user,active[0]['id'])
+            self.assertIsNone(store.current_user(second))
             store.db.close()
 
 
