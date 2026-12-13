@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { LeadPanel } from "./LeadPanel";
 import type { Lead, State } from "./types";
 
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); };
+  HTMLDialogElement.prototype.close = function () { this.removeAttribute("open"); };
+});
 afterEach(cleanup);
 function panelFixture(over: Partial<Lead> = {}, stage = "new") {
   const lead: Lead = {
@@ -76,4 +80,30 @@ it("mostra só 6 tags e o restante como +N", () => {
   state.workspace.meta["3"] = { tags: "1;2;3;4;5;6;7;8", owner: "Gerente" };
   renderPanel(lead, state);
   expect(screen.getByText("+2")).toBeTruthy();
+});
+it("muda a etapa pela ficha", async () => {
+  const { lead, state } = panelFixture();
+  const act = renderPanel(lead, state);
+  fireEvent.change(screen.getByLabelText("Etapa"), { target: { value: "contacted" } });
+  await waitFor(() => expect(act).toHaveBeenCalledWith({ action: "team_move", id: 3, stage: "contacted" }));
+});
+it("Perdido pela ficha pede motivo", async () => {
+  const { lead, state } = panelFixture();
+  const act = renderPanel(lead, state);
+  fireEvent.change(screen.getByLabelText("Etapa"), { target: { value: "lost" } });
+  expect(act).not.toHaveBeenCalled();
+  const dialog = await screen.findByRole("dialog");
+  fireEvent.change(within(dialog).getByLabelText("Motivo da perda"), { target: { value: "Sem verba" } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Marcar como perdido" }));
+  await waitFor(() => expect(act).toHaveBeenCalledWith({ action: "team_move", id: 3, stage: "lost", reason: "Sem verba" }));
+});
+it("etapa fica travada sem permissão de mover ou com contato bloqueado", () => {
+  const { lead, state } = panelFixture({ blocked: 1 });
+  renderPanel(lead, state);
+  expect(screen.queryByLabelText("Etapa")).toBeNull();
+  cleanup();
+  const other = panelFixture();
+  other.state.user = { id: 2, name: "V", username: "v", role: "seller", permissions: ["edit"], active: 1, target: 0, must_change: 0, created: "" };
+  renderPanel(other.lead, other.state);
+  expect((screen.getByLabelText("Etapa") as HTMLSelectElement).disabled).toBe(true);
 });

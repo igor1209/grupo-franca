@@ -1,10 +1,10 @@
-import {useEffect,useRef} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {IconX as X} from '@tabler/icons-react';
 import {date,json} from './api';
-import {Button,Temperature} from './components';
+import {Button,LostReason,Temperature} from './components';
 import {ContactNotes,whatsappLink} from './Sections';
 import {SecretNote} from './SecretNote';
-import {can,followupStatus,ORIGIN,overdueDays,type Action,type Lead,type State} from './types';
+import {can,COMMERCIAL_STAGES,followupStatus,ORIGIN,overdueDays,type Action,type Lead,type State} from './types';
 
 export const FACTS:Record<string,string>={company:'Empresa',activity:'Atividade',difficulty:'Dificuldade',process:'Processo atual',interest:'Interesse',decision_role:'Papel na decisão',timing:'Prazo',next_action:'Próxima ação'};
 
@@ -19,6 +19,8 @@ export function LeadPanel({lead,state,manager,act,busy,edit,remove,block,close}:
   const heading=useRef<HTMLHeadingElement>(null);
   useEffect(()=>{const back=document.activeElement as HTMLElement|null;heading.current?.focus();return()=>{if(back?.isConnected)back.focus();};},[lead.id]);
   const stage=state.team?.stages[lead.id],stageLabel=lead.blocked?'Não contatar':state.team?.stage_labels[stage||'']||state.phases[lead.phase]||'';
+  const [losing,setLosing]=useState(false);
+  const labels=state.team?.stage_labels||COMMERCIAL_STAGES;
   const owner=state.workspace.meta[lead.id]?.owner||state.user?.name||'';
   const tags=(state.workspace.meta[lead.id]?.tags||'').split(';').map(t=>t.trim()).filter(Boolean);
   const link=!lead.blocked&&whatsappLink(lead.contact);
@@ -36,7 +38,11 @@ export function LeadPanel({lead,state,manager,act,busy,edit,remove,block,close}:
         {tags.length>0&&<Row label="Tags"><span className="tag-list" aria-label="Tags" title={tags.join('; ')}>{tags.slice(0,6).map((t,i)=><span key={i} className="tag">{t}</span>)}{tags.length>6&&<span className="tag">+{tags.length-6}</span>}</span></Row>}
       </section>
       <section><h3>Funil</h3>
-        <Row label="Etapa"><span className="status neutral" data-tone={lead.blocked?'lost':stage}>{stageLabel}</span></Row>
+        <Row label="Etapa">{lead.blocked?<span className="status neutral" data-tone="lost">{stageLabel}</span>:
+          <select aria-label="Etapa" value={stage||'new'} disabled={busy||!can(state,'move')} onChange={e=>{const next=e.target.value;if(next==='lost')setLosing(true);else void act({action:'team_move',id:lead.id,stage:next});}}>
+            {Object.entries(labels).map(([v,t])=><option key={v} value={v}>{t}</option>)}
+          </select>}</Row>
+        {losing&&<LostReason name={lead.name||lead.company} busy={busy} save={reason=>act({action:'team_move',id:lead.id,stage:'lost',reason})} close={()=>setLosing(false)}/>}
         {stage==='lost'&&reason&&<Row label="Motivo da perda"><span className="note-view">{reason}</span></Row>}
         <Row label="Retorno">{lead.followup?date(lead.followup):'Sem retorno'}{followupStatus(lead,state.now)==='overdue'&&<span className="status red overdue">{(n=>n?`Vencido há ${n} dia${n>1?'s':''}`:'Vencido')(overdueDays(lead,state.now))}</span>}</Row>
         <Row label="Temperatura"><Temperature value={state.lead_temperature?.[lead.id]??''}/>{!state.lead_temperature?.[lead.id]&&'—'}</Row>
