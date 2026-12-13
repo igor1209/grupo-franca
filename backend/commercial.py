@@ -993,6 +993,7 @@ class GrowthService(CommercialService):
         with store.db:
             record = store.db.execute('SELECT applied FROM gf_mail WHERE id=?', (row['id'],)).fetchone()
             if record['applied']:
+                store.db.execute("UPDATE gf_mail SET status='sent',updated=? WHERE id=? AND status='sending'", (stamp(), row['id']))
                 return
             result = json.loads(row['plan'])
             current_lead = store.lead(lid)
@@ -1046,22 +1047,42 @@ class GrowthService(CommercialService):
             raise ValueError('O e-mail do contato mudou. Cancele o rascunho antigo e prepare outro.')
         if not store.credentials.ready('smtp'):
             raise ValueError('Configure o SMTP antes de enviar.')
+        try:
+            email_address(store.credentials.get('GF_MAIL_FROM'))
+        except ValueError:
+            raise ValueError('O remetente configurado no SMTP é inválido. Corrija antes de enviar.') from None
         latest = store.db.execute("SELECT id FROM gf_mail WHERE lead_id=? AND direction='in' ORDER BY created DESC,rowid DESC LIMIT 1", (lead['id'],)).fetchone()
         if (latest['id'] if latest else '') != row['based_on']:
             raise ValueError('Chegou outra mensagem. Cancele este rascunho e gere uma resposta atualizada.')
-        result = json.loads(row['plan'])
-        if result.get('reserve'):
-            store.reserve(lead['id'], result['reserve'], store.config(), source='real', attendee=row['recipient'])
-            result['reserve'] = ''
-            row['plan'] = json.dumps(result, ensure_ascii=False)
-            with store.db:
-                store.db.execute('UPDATE gf_mail SET plan=? WHERE id=?', (row['plan'], mid))
+        # Claim atômico antes de qualquer efeito (agenda, SMTP): só uma chamada passa daqui.
         with store.db:
-            store.db.execute("UPDATE gf_mail SET status='sending',error='',updated=? WHERE id=?", (stamp(), mid))
-            store.db.execute('INSERT INTO gf_attempts(mail_id,created) VALUES (?,?)',(mid,stamp()))
-        status, error = Mail(store.credentials).send(row)
+            claimed = store.db.execute("UPDATE gf_mail SET status='sending',error='',updated=? WHERE id=? AND status IN ('draft','failed')", (stamp(), mid)).rowcount
+            if claimed == 1:
+                store.db.execute('INSERT INTO gf_attempts(mail_id,created) VALUES (?,?)',(mid,stamp()))
+        if claimed != 1:
+            raise ValueError('Esse envio já está em andamento ou foi concluído.')
+        def release():
+            with store.db:
+                store.db.execute("UPDATE gf_mail SET status=?,updated=? WHERE id=? AND status='sending'", (row['status'], stamp(), mid))
+        try:
+            result = json.loads(row['plan'])
+            if result.get('reserve'):
+                store.reserve(lead['id'], result['reserve'], store.config(), source='real', attendee=row['recipient'])
+                result['reserve'] = ''
+                row['plan'] = json.dumps(result, ensure_ascii=False)
+                with store.db:
+                    store.db.execute('UPDATE gf_mail SET plan=? WHERE id=?', (row['plan'], mid))
+            status, error = Mail(store.credentials).send(row)
+        except Exception:
+            release()  # nada foi aceito pelo SMTP: volta ao estado anterior
+            raise
         if status == 'sent':
-            self.sent(store, row)
+            try:
+                self.sent(store, row)
+            except Exception:
+                with store.db:
+                    store.db.execute("UPDATE gf_mail SET status='unknown',error=?,updated=? WHERE id=? AND applied=0", ('Enviado, mas não registrado. Concilie na caixa Enviados.', stamp(), mid))
+                raise ValueError('O e-mail foi aceito pelo SMTP, mas não foi registrado. Confira a caixa Enviados e concilie.') from None
         else:
             with store.db:
                 store.db.execute('UPDATE gf_mail SET status=?,error=?,updated=? WHERE id=?', (status, error, stamp(), mid))

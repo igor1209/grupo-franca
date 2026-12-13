@@ -200,6 +200,56 @@ class CommercialTests(unittest.TestCase):
             self.run_action('gf_mail_send', mail=pending, confirmed=True)
         self.assertEqual(self.store.lead(self.lid)['phase'], 'need')
 
+    def test_dispatch_claim_is_atomic(self):
+        # Duas conexões no mesmo rascunho: a segunda chega enquanto a primeira está no reserve.
+        self.smtp_ready()
+        pending = self.draft()
+        with self.store.db:
+            self.store.db.execute('UPDATE gf_mail SET plan=? WHERE id=?', (json.dumps({'reserve': 'x'}), pending))
+        other = GrowthStore(Path(self.temp.name) / 'test.sqlite3')
+        other.credentials = self.store.credentials
+        errors = []
+        def reserve(store, *args, **kwargs):
+            if store is self.store:
+                try:
+                    self.service.execute(other, {'action': 'gf_mail_send', 'mail': pending, 'confirmed': True})
+                except ValueError as exc:
+                    errors.append(str(exc))
+        try:
+            with patch.object(GrowthStore, 'reserve', reserve), patch('backend.commercial.Mail.send', return_value=('sent', '')) as send:
+                self.assertEqual(self.run_action('gf_mail_send', mail=pending, confirmed=True)['status'], 'sent')
+            self.assertEqual(send.call_count, 1)
+            self.assertEqual(len(errors), 1)
+        finally:
+            other.db.close()
+        row = self.store.db.execute('SELECT status,applied FROM gf_mail WHERE id=?', (pending,)).fetchone()
+        self.assertEqual((row['status'], row['applied']), ('sent', 1))
+
+    def test_dispatch_invalid_sender_keeps_draft(self):
+        self.smtp_ready()
+        self.store.credentials.configure({'GF_MAIL_FROM': 'invalido'})
+        pending = self.draft()
+        with patch('backend.commercial.Mail.send') as send, self.assertRaises(ValueError):
+            self.run_action('gf_mail_send', mail=pending, confirmed=True)
+        send.assert_not_called()
+        self.assertEqual(self.store.db.execute('SELECT status FROM gf_mail WHERE id=?', (pending,)).fetchone()[0], 'draft')
+
+    def test_dispatch_failures_never_leave_sending(self):
+        self.smtp_ready()
+        pending = self.draft()
+        with patch('backend.commercial.GrowthStore.reserve', side_effect=ValueError('Horário indisponível.')):
+            with self.store.db:
+                self.store.db.execute('UPDATE gf_mail SET plan=? WHERE id=?', (json.dumps({'reserve': 'x'}), pending))
+            with self.assertRaises(ValueError):
+                self.run_action('gf_mail_send', mail=pending, confirmed=True)
+        self.assertEqual(self.store.db.execute('SELECT status FROM gf_mail WHERE id=?', (pending,)).fetchone()[0], 'draft')
+        with patch('backend.commercial.Mail.send', return_value=('sent', '')), \
+             patch.object(GrowthService, 'sent', side_effect=ValueError('Plano inválido.')), \
+             patch('backend.commercial.GrowthStore.reserve'):
+            with self.assertRaisesRegex(ValueError, 'concilie'):
+                self.run_action('gf_mail_send', mail=pending, confirmed=True)
+        self.assertEqual(self.store.db.execute('SELECT status FROM gf_mail WHERE id=?', (pending,)).fetchone()[0], 'unknown')
+
     def test_new_inbound_invalidates_old_draft(self):
         self.smtp_ready()
         pending = self.draft()

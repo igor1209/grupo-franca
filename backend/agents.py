@@ -277,21 +277,23 @@ def decide(db, manager, proposal_id, approve, motivo=''):
               'justificativa': row['justificativa'], 'motivo': (motivo or '')[:500]}
     if not approve:
         with db:
-            db.execute("UPDATE gf_proposals SET status='rejeitada', decided_at=?, decided_by=?, motivo=? WHERE id=?",
-                       (stamp(), manager['id'], detail['motivo'], proposal_id))
+            if db.execute("UPDATE gf_proposals SET status='rejeitada', decided_at=?, decided_by=?, motivo=? WHERE id=? AND status='pendente'",
+                          (stamp(), manager['id'], detail['motivo'], proposal_id)).rowcount != 1:
+                raise ValueError('Esta proposta já foi decidida.')
             _team_audit(db, manager, 'agent_proposal_reject', lid, detail)
         return {'ok': True, 'status': 'rejeitada'}
     valor_now, n_now = base(db, lid)
     if valor_now != row['valor_base'] or n_now != row['fatos_contados']:
         with db:  # a proposta fica registrada como obsoleta; não é aplicada
-            db.execute("UPDATE gf_proposals SET status='obsoleta', decided_at=?, decided_by=?, motivo=? WHERE id=?",
+            db.execute("UPDATE gf_proposals SET status='obsoleta', decided_at=?, decided_by=?, motivo=? WHERE id=? AND status='pendente'",
                        (stamp(), manager['id'], 'Os fatos do contato mudaram desde a proposta.', proposal_id))
         raise ValueError('Os fatos do contato mudaram desde a proposta. Ela foi marcada como obsoleta e não foi aplicada.')
     anterior = official_map(db, [lid]).get(lid) or row['valor_base']
     detail['anterior'] = anterior
     with db:
-        db.execute("UPDATE gf_proposals SET status='aprovada', decided_at=?, decided_by=?, valor_anterior=? WHERE id=?",
-                   (stamp(), manager['id'], anterior, proposal_id))
+        if db.execute("UPDATE gf_proposals SET status='aprovada', decided_at=?, decided_by=?, valor_anterior=? WHERE id=? AND status='pendente'",
+                      (stamp(), manager['id'], anterior, proposal_id)).rowcount != 1:
+            raise ValueError('Esta proposta já foi decidida.')
         db.execute("""INSERT INTO gf_lead_temperature(lead_id,valor,proposal_id,approved_by,updated) VALUES (?,?,?,?,?)
                       ON CONFLICT(lead_id) DO UPDATE SET valor=excluded.valor, proposal_id=excluded.proposal_id,
                       approved_by=excluded.approved_by, updated=excluded.updated""",

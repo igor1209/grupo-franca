@@ -205,6 +205,21 @@ class AgentAPITests(unittest.TestCase):
             self.assertIsNotNone(db.execute("SELECT 1 FROM team_audit WHERE action='agent_proposal_reject'").fetchone())
         self.assertEqual(self.decide(pid, True).status_code, 400)  # já decidida
 
+    def test_decide_is_atomic_against_concurrent_decision(self):
+        # Outra conexão rejeita entre a leitura e a gravação: a aprovação não pode sobrescrever.
+        self.seed_facts()
+        pid = self.propose('quente').json()['id']
+        original = agents.base
+        def base(db, lid):
+            with self.db() as other:
+                other.execute("UPDATE gf_proposals SET status='rejeitada' WHERE id=?", (pid,))
+                other.commit()
+            return original(db, lid)
+        with patch.object(agents, 'base', base):
+            self.assertEqual(self.decide(pid, True).status_code, 400)
+        with self.db() as db:
+            self.assertEqual(db.execute('SELECT status FROM gf_proposals WHERE id=?', (pid,)).fetchone()[0], 'rejeitada')
+
     # proposta obsoleta: fatos mudaram antes da aprovação
     def test_proposal_becomes_obsolete_when_facts_change(self):
         self.seed_facts()
