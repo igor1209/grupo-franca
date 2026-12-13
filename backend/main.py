@@ -436,7 +436,7 @@ def action(data: dict, request: Request):
         if kind=='team_move':
             lid=int(data.get('id',0))
             if not store.lead(lid): raise ValueError('Contato não encontrado.')
-            return store.move(user,lid,data.get('stage'))
+            return store.move(user,lid,data.get('stage'),data.get('reason'))
         if kind=='gf_metrics':
             return store.metrics(str(data.get('start','')),str(data.get('end','')),str(data.get('source','')),
                                  None if user['role']=='manager' else store.visible_ids(user))
@@ -447,9 +447,8 @@ def action(data: dict, request: Request):
             if outcome not in ('open','won','lost'): raise ValueError('Resultado inválido.')
             current_stage=store.stage(store.lead(lid))
             next_stage=outcome if outcome!='open' else ('contacted' if current_stage in ('won','lost') else current_stage)
-            result=store.move(user,lid,next_stage)
-            store.save_profile(lid,{'reason':str(data.get('reason','')).strip()[:1000]})
-            return result
+            # Etapa e motivo na mesma transação; sem a chave "reason", o motivo salvo fica.
+            return store.move(user,lid,next_stage,data.get('reason'))
         if kind in ('create','gf_import_commit') or (kind=='gf_profile' and not data.get('id')):
             owner_id=int(data.get('owner_id') or user['id'])
             if user['role']!='manager' and owner_id!=user['id']: raise AccessError('Somente o gerente pode atribuir contatos a outro usuário.')

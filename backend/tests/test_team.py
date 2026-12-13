@@ -284,6 +284,30 @@ class TeamAPITests(unittest.TestCase):
         self.post(self.ana,{'action':'gf_outcome','id':self.la,'outcome':'open','reason':'Conversa em andamento'})
         self.assertEqual(self.state(self.ana)['team']['stages'][str(self.la)],'qualified')
 
+    def test_move_to_lost_requires_reason(self):
+        def reason():
+            with closing(sqlite3.connect(main.DB)) as db:
+                return db.execute('SELECT reason FROM gf_profiles WHERE lead_id=?',(self.la,)).fetchone()[0]
+        self.assertEqual(self.post(self.ana,{'action':'team_move','id':self.la,'stage':'lost'}).status_code,400)
+        self.assertEqual(self.post(self.ana,{'action':'gf_outcome','id':self.la,'outcome':'lost'}).status_code,400)
+        self.assertEqual(self.post(self.ana,{'action':'gf_outcome','id':self.la,'outcome':'lost','reason':'  '}).status_code,400)
+        self.assertEqual(self.state(self.ana)['team']['stages'][str(self.la)],'new')
+        r=self.post(self.ana,{'action':'team_move','id':self.la,'stage':'lost','reason':'Sem orçamento'})
+        self.assertEqual(r.status_code,200,r.text)
+        self.assertEqual(reason(),'Sem orçamento')
+        with closing(sqlite3.connect(main.DB)) as db:
+            detail=db.execute("SELECT detail FROM team_audit WHERE action='team_move' AND lead_id=? ORDER BY id DESC",(self.la,)).fetchone()[0]
+        self.assertEqual(json.loads(detail)['reason'],'Sem orçamento')
+        # Reabrir sem motivo não apaga o motivo anterior.
+        self.assertEqual(self.post(self.ana,{'action':'gf_outcome','id':self.la,'outcome':'open'}).status_code,200)
+        self.assertEqual(reason(),'Sem orçamento')
+        # Etapa e motivo juntos: nunca "perdido" com o motivo antigo (ou sem motivo).
+        self.assertEqual(self.state(self.ana)['team']['stages'][str(self.la)],'contacted')
+        with patch.object(TeamStore,'save_profile',side_effect=ValueError('falha')):
+            self.post(self.ana,{'action':'gf_outcome','id':self.la,'outcome':'lost','reason':'Fechou com outro'})
+        pair=(self.state(self.ana)['team']['stages'][str(self.la)],reason())
+        self.assertIn(pair,[('contacted','Sem orçamento'),('lost','Fechou com outro')])
+
     def test_legacy_stage_is_preserved_once_on_migration(self):
         store=TeamStore(main.DB)
         store.event(self.la,'sent','real')

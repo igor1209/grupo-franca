@@ -363,19 +363,34 @@ class TeamStore(GrowthStore):
         # Voice qualification is deferred; WhatsApp events do not move cards.
         return 'new'
 
-    def move(self, user, lid, stage):
+    def move(self, user, lid, stage, reason=None):
+        # reason=None mantém o motivo salvo; texto (mesmo vazio) substitui. "Perdido" exige motivo.
         lead = self.lead(lid)
         if stage not in STAGES: raise ValueError('Etapa inválida.')
         if lead['blocked']: raise ValueError('Contato bloqueado. O pedido de não contato permanece ativo.')
+        if reason is not None and not isinstance(reason, str): raise ValueError('O motivo deve ser texto.')
+        reason = None if reason is None else reason.strip()
+        if reason is not None and len(reason) > 1000: raise ValueError('O motivo aceita até 1000 caracteres.')
         previous = self.stage(lead)
-        if stage == previous: return {'ok':True, 'changed':False}
+        if stage == 'lost' and len(reason or '') < 3 and previous != 'lost':
+            raise ValueError('Informe o motivo da perda (mínimo de 3 caracteres).')
+        if stage == previous:
+            if reason is not None and (stage != 'lost' or len(reason) >= 3):
+                with self.db:
+                    self.db.execute('INSERT OR IGNORE INTO gf_profiles(lead_id) VALUES (?)',(lid,))
+                    self.db.execute('UPDATE gf_profiles SET reason=? WHERE lead_id=?',(reason,lid))
+            return {'ok':True, 'changed':False}
+        detail = {'from':previous,'to':stage}
+        if reason is not None: detail['reason'] = reason
         with self.db:
             self.db.execute('INSERT OR REPLACE INTO team_stages VALUES (?,?,?,?)',(lid,stage,stamp(),user['id']))
             self.db.execute('INSERT OR IGNORE INTO gf_profiles(lead_id) VALUES (?)',(lid,))
             self.db.execute('UPDATE gf_profiles SET outcome=? WHERE lead_id=?',(stage if stage in ('won','lost') else 'open',lid))
+            if reason is not None:
+                self.db.execute('UPDATE gf_profiles SET reason=? WHERE lead_id=?',(reason,lid))
             self.db.execute('UPDATE leads SET updated=? WHERE id=?',(stamp(),lid))
             self.db.execute('INSERT INTO team_audit(actor_id,lead_id,action,detail,created) VALUES (?,?,?,?,?)',
-                            (user['id'],lid,'team_move',json.dumps({'from':previous,'to':stage}),stamp()))
+                            (user['id'],lid,'team_move',json.dumps(detail),stamp()))
             if stage in ('won','qualified'):
                 self.db.execute('INSERT INTO gf_events(lead_id,kind,mode,acquisition,created) VALUES (?,?,?,?,?)',
                                 (lid,stage,'manual',self.profile(lid)['source'] or lead['origin'],stamp()))

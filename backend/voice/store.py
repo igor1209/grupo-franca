@@ -624,7 +624,7 @@ class VoiceStore:
             raise ValueError("Teste não participa das decisões comerciais.")
         # Existing pipeline method owns its short transaction, no external request.
         if stage:
-            self.base.move(user, call["lead_id"], stage)
+            self.base.move(user, call["lead_id"], stage, reason.strip()[:1000] if stage == "lost" else None)
         with self.db:
             self.db.execute("INSERT OR REPLACE INTO voice_decisions VALUES (?,?,?,?,?,?)",
                             (cid, user["id"], classification, stage, reason.strip(), iso()))

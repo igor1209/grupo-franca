@@ -799,7 +799,12 @@ class GrowthService(CommercialService):
             if not store.lead(lid) or outcome not in ('open', 'won', 'lost'):
                 raise ValueError('Contato ou resultado inválido.')
             previous = store.profile(lid)['outcome']
-            store.save_profile(lid, {'outcome': outcome, 'reason': str(data.get('reason', '')).strip()[:1000]})
+            values = {'outcome': outcome}
+            if 'reason' in data:
+                values['reason'] = str(data['reason']).strip()[:1000]
+            if outcome == 'lost' and len(values.get('reason', '')) < 3:
+                raise ValueError('Informe o motivo da perda (mínimo de 3 caracteres).')
+            store.save_profile(lid, values)
             if outcome != previous:
                 store.event(lid, outcome, 'real')
             return {'ok': True}
