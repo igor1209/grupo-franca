@@ -473,7 +473,8 @@ export function Contacts({
     [stage, setStage] = useState(""),
     [page, setPage] = useState(0),
     [importing, setImporting] = useState(false),
-    [outcomeLead, setOutcomeLead] = useState<Lead | null>(null);
+    [outcomeLead, setOutcomeLead] = useState<Lead | null>(null),
+    [outcomeValue, setOutcomeValue] = useState("open");
   const [voiceIds,setVoiceIds]=useState<number[]>([]),[voiceReview,setVoiceReview]=useState(false);
   const rows = state.leads.filter((lead) => {
     const p = profile(state, lead.id),
@@ -666,7 +667,7 @@ export function Contacts({
                           >
                             <Pencil size={15} />
                           </Button>
-                          <Button disabled={!can(state,"move")} onClick={() => setOutcomeLead(lead)}>
+                          <Button disabled={!can(state,"move")} onClick={() => { setOutcomeLead(lead); setOutcomeValue(profile(state, lead.id).outcome || "open"); }}>
                             Resultado
                           </Button>
                           <Button
@@ -740,7 +741,8 @@ export function Contacts({
               Resultado
               <select
                 name="outcome"
-                defaultValue={profile(state, outcomeLead.id).outcome || "open"}
+                value={outcomeValue}
+                onChange={(e) => setOutcomeValue(e.target.value)}
               >
                 {Object.entries(outcomes).map(([value, label]) => (
                   <option key={value} value={value}>
@@ -750,9 +752,11 @@ export function Contacts({
               </select>
             </label>
             <label className="field">
-              Motivo / contexto
+              {outcomeValue === "lost" ? "Motivo da perda" : "Motivo / contexto"}
               <textarea
                 name="reason"
+                required={outcomeValue === "lost"}
+                minLength={outcomeValue === "lost" ? 3 : undefined}
                 maxLength={1000}
                 defaultValue={profile(state, outcomeLead.id).reason}
               />

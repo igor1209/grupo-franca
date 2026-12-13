@@ -22,6 +22,7 @@ export function LeadPanel({lead,state,manager,act,busy,edit,remove,block,close}:
   const owner=state.workspace.meta[lead.id]?.owner||state.user?.name||'';
   const link=!lead.blocked&&whatsappLink(lead.contact);
   const luiza=state.luiza_info?.[lead.id];
+  const reason=(state as State&{commercial?:{profiles?:Record<string,{reason?:string}>}}).commercial?.profiles?.[lead.id]?.reason||'';
   return <aside className="side-panel" aria-label="Ficha do contato">
     <header className="panel-head"><h2 ref={heading} tabIndex={-1}>{lead.name||lead.company}</h2><Button variant="icon" title="Fechar ficha" onClick={close}><X size={16}/></Button></header>
     <div className="panel-body">
@@ -34,6 +35,7 @@ export function LeadPanel({lead,state,manager,act,busy,edit,remove,block,close}:
       </section>
       <section><h3>Funil</h3>
         <Row label="Etapa"><span className="status neutral" data-tone={lead.blocked?'lost':stage}>{stageLabel}</span></Row>
+        {stage==='lost'&&reason&&<Row label="Motivo da perda"><span className="note-view">{reason}</span></Row>}
         <Row label="Temperatura"><Temperature value={state.lead_temperature?.[lead.id]??''}/>{!state.lead_temperature?.[lead.id]&&'—'}</Row>
       </section>
       {luiza&&<section><h3>Luiza (voz) <span className="status neutral">IA</span></h3><p><small>Inferido pela Luiza na ligação. Confirme com o cliente.</small></p>

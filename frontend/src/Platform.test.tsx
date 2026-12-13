@@ -304,3 +304,13 @@ it("não envia contato sem nome nem empresa e o telefone abre teclado numérico"
   expect((await screen.findByRole("alert")).textContent).toBe("Informe o nome ou a empresa.");
   expect(act).not.toHaveBeenCalled();
 });
+it("resultado Perdido exige motivo no modal de Contatos", async () => {
+  const act = vi.fn(async () => ({ ok: true }));
+  render(<Contacts {...props()} state={fixture()} act={act} />);
+  fireEvent.click(screen.getByRole("button", { name: /Resultado/ }));
+  const reason = screen.getByLabelText(/Motivo/) as HTMLTextAreaElement;
+  expect(reason.required).toBe(false);
+  fireEvent.change(screen.getByLabelText("Resultado"), { target: { value: "lost" } });
+  expect(reason.required).toBe(true);
+  expect(reason.minLength).toBe(3);
+});

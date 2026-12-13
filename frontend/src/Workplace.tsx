@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import {IconArrowUpRight as ArrowUpRight,IconChartBar as BarChart3,IconCalendarCheck as CalendarCheck,IconGripVertical as GripVertical,IconPlus as Plus,IconTarget as Target,IconUsers as Users} from '@tabler/icons-react';
 import { api, csv, date, plural } from "./api";
 import { LuizaFunnel } from "./LuizaFunnel";
-import { Avatar, Button, Donut, Empty, Header, Modal, NewButton, Temperature, useConfirm } from "./components";
+import { Avatar, Button, Donut, Empty, Header, LostReason, Modal, NewButton, Temperature, useConfirm } from "./components";
 const DONUT_COLORS = ["var(--tag-gray)", "var(--tag-sky)", "var(--tag-purple)", "var(--tag-turquoise)", "var(--tag-yellow)", "var(--tag-green)", "var(--tag-red)"];
 import { can, commercialStage, type Action, type State, type User } from "./types";
 
@@ -176,7 +176,8 @@ export function SalesPipeline({
   const [drag, setDrag] = useState<number | null>(null),
     [over, setOver] = useState(""),
     [q, setQ] = useState(""),
-    [owner, setOwner] = useState("");
+    [owner, setOwner] = useState(""),
+    [losing, setLosing] = useState<number | null>(null);
   const labels = state.team?.stage_labels || stages;
   const rows = state.leads.filter(
     (l) =>
@@ -186,7 +187,9 @@ export function SalesPipeline({
       (!owner || state.team?.assignments[l.id] === Number(owner)),
   );
   async function move(id: number, key: string) {
-    if (!busy && can(state, "move"))
+    // Perdido exige motivo: abre o modal em vez de mover direto.
+    if (key === "lost" && !busy && can(state, "move")) setLosing(id);
+    else if (!busy && can(state, "move"))
       await act({ action: "team_move", id, stage: key });
     setDrag(null);
     setOver("");
@@ -221,6 +224,14 @@ export function SalesPipeline({
           </select>
         )}
       </div>
+      {losing !== null && (
+        <LostReason
+          name={(() => { const l = state.leads.find((x) => x.id === losing); return l ? l.name || l.company : ""; })()}
+          busy={busy}
+          save={(reason) => act({ action: "team_move", id: losing, stage: "lost", reason })}
+          close={() => setLosing(null)}
+        />
+      )}
       <p className="board-hint">Deslize para ver todas as etapas. Arraste o cartão ou use “Mover” para trocar de etapa.</p>
       <div className="sales-board">
         {Object.entries(labels).map(([key, label], index) => {
