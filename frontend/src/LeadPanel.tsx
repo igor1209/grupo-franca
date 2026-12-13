@@ -51,7 +51,7 @@ export function LeadPanel({lead,state,manager,act,busy,edit,remove,block,close}:
         <Row label="Temperatura"><Temperature value={state.lead_temperature?.[lead.id]??''}/>{!state.lead_temperature?.[lead.id]&&'—'}</Row>
       </section>
       {/* Notas logo abaixo do funil: é o que se lê primeiro ao abrir a ficha. */}
-      {can(state,'edit')?<ContactNotes key={lead.id} lead={lead} act={act} busy={busy}/>:<section><h3>Notas internas</h3><p className="note-view">{lead.notes||'Sem notas.'}</p></section>}
+      {can(state,'edit')?<ContactNotes key={lead.id} lead={lead} act={act} busy={busy} now={state.now}/>:<section><h3>Notas internas</h3><p className="note-view">{lead.notes||'Sem notas.'}</p></section>}
       {luiza&&<section><h3>Luiza (voz) <span className="status neutral">IA</span></h3><p><small>Inferido pela Luiza na ligação. Confirme com o cliente.</small></p>
         {luiza.facts.map(f=><Row key={f.field} label={FACTS[f.field]||f.field}>{f.value}</Row>)}
         {luiza.notes.map((n,i)=><p key={i}><small>{date(n.created)}</small> {n.text}</p>)}

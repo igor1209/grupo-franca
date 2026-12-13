@@ -116,3 +116,15 @@ it("Esc dentro de um campo não fecha a ficha; fora dele fecha", () => {
   fireEvent.keyDown(screen.getByRole("heading", { name: "Bia" }), { key: "Escape" });
   expect(close).toHaveBeenCalledTimes(1);
 });
+it("atalhos de retorno preenchem a data e Remover retorno limpa", async () => {
+  const { lead, state } = panelFixture({ followup: "2030-11-20T10:00:00" });
+  const act = renderPanel(lead, state);
+  const input = screen.getByLabelText("Próximo retorno") as HTMLInputElement;
+  expect(input.min).toBe("2030-11-10T10:00");
+  fireEvent.click(screen.getByRole("button", { name: "Em 3 dias" }));
+  expect(input.value).toBe("2030-11-13T09:00");
+  fireEvent.click(screen.getByRole("button", { name: "Remover retorno" }));
+  expect(input.value).toBe("");
+  fireEvent.click(screen.getByRole("button", { name: /Salvar ficha/ }));
+  await waitFor(() => expect(act).toHaveBeenCalledWith(expect.objectContaining({ action: "notes", id: 3, followup: "" }), "Ficha salva."));
+});
