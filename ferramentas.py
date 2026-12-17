@@ -457,9 +457,13 @@ def agente_token(args):
     print(f"Agente: {args.nome}\nEscopos: {', '.join(scopes)}\nToken (guarde agora, não será mostrado de novo):\n{token}")
 
 
+SITES_ACEITOS = {"sem site", "site não localizado", "fora do ar", "site fraco"}
+
+
 def lead_padrao(line, email=True):
-    """Padrão do dono para subir ao CRM: com telefone, com e-mail e sem site. Devolve o que falta.
-    email=False (--sem-email): liberado pelo dono em 12/12/2026 para lotes só com celular."""
+    """Padrão do dono para subir ao CRM: com telefone, com e-mail e site ausente, fora do ar ou fraco. Devolve o que falta.
+    email=False (--sem-email): liberado pelo dono em 12/12/2026 para lotes só com celular.
+    Site fora do ar ou fraco: liberado pelo dono em 16/12/2026; site bom fica de fora."""
     values = {str(k).strip().lower(): str(v or "").strip() for k, v in line.items() if k}
     phone = values.get("contato") or values.get("telefone") or values.get("contact") or ""
     missing = []
@@ -467,8 +471,8 @@ def lead_padrao(line, email=True):
         missing.append("sem telefone")
     if email and "@" not in values.get("email", values.get("e-mail", "")):
         missing.append("sem e-mail")
-    if values.get("site", "").lower() != "sem site":
-        missing.append("site não confirmado como 'sem site'")
+    if values.get("site", "").lower() not in SITES_ACEITOS:
+        missing.append("site precisa ser: " + ", ".join(sorted(SITES_ACEITOS)))
     return missing
 
 
@@ -592,7 +596,7 @@ def main():
     sub = commands.add_parser("importar-leads", help="cria contatos novos de um CSV com o token de um agente")
     sub.add_argument("csv", type=Path)
     sub.add_argument("--token-arquivo", type=Path, default=Path.home() / ".config/grupofranca/luiza.token")
-    sub.add_argument("--sem-email", action="store_true", help="aceita contato sem e-mail (telefone e 'sem site' continuam obrigatórios)")
+    sub.add_argument("--sem-email", action="store_true", help="aceita contato sem e-mail (telefone e coluna site continuam obrigatórios)")
     sub.set_defaults(run=importar_leads)
     sub = commands.add_parser("ligar-teste", help="liga para o SEU número (da lista de teste) pelo tronco SIP")
     sub.add_argument("numero", help="E.164, ex.: +5581999990000; precisa estar em GF_VOICE_TEST_PHONES")
