@@ -925,7 +925,7 @@ export function Growth({ state, act, busy }: Props) {
               {(
                 [
                   ["received", "Responderam depois do envio"],
-                  ["qualified", "Qualificados depois do envio"],
+                  ["qualified", "Em conversa depois do envio"],
                   ["meeting_booked", "Reservaram reunião"],
                   ["won", "Convertidos"],
                 ] as const
