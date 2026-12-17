@@ -20,7 +20,10 @@ DEFAULT_KEY_FILE = Path(__file__).resolve().parent.parent / 'private' / 'db.key'
 
 
 def key_file():
-    return Path(os.getenv('GF_DB_KEY_FILE') or DEFAULT_KEY_FILE)
+    if os.getenv('GF_DB_KEY_FILE'):
+        return Path(os.environ['GF_DB_KEY_FILE'])
+    # Instância de cliente: a chave do banco fica na pasta privada dela (GF_PRIVATE_DIR).
+    return Path(os.environ['GF_PRIVATE_DIR']) / 'db.key' if os.getenv('GF_PRIVATE_DIR') else DEFAULT_KEY_FILE
 
 
 def key():

@@ -11,8 +11,9 @@ import urllib.parse
 
 from cryptography.fernet import Fernet, InvalidToken
 from . import connectors
+from .security import PORT
 
-REDIRECT = 'http://127.0.0.1:8780/oauth/google/callback'
+REDIRECT = f'http://127.0.0.1:{PORT}/oauth/google/callback'
 SCOPES = {'https://www.googleapis.com/auth/calendar.events', 'https://www.googleapis.com/auth/calendar.readonly'}
 
 

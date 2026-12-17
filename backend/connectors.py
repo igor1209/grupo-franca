@@ -18,6 +18,7 @@ from email.policy import default
 from html.parser import HTMLParser
 
 from .core import TZ, now
+from .security import PORT
 
 ENV_KEYS = ('GF_SMTP_HOST', 'GF_SMTP_PORT', 'GF_MAIL_USER', 'GF_MAIL_PASSWORD',
             'GF_MAIL_FROM', 'GF_IMAP_HOST', 'GF_IMAP_PORT', 'GF_IMAP_FOLDER',
@@ -127,7 +128,7 @@ class Credentials:
             raise ValueError('Aplique o Client ID e o Client secret do seu projeto Google antes de autorizar.')
         state = secrets.token_urlsafe(32)
         self.oauth = (state, time.time() + 600)
-        query = {'client_id': self.get('GF_GOOGLE_CLIENT_ID'), 'redirect_uri': 'http://127.0.0.1:8780/oauth/google/callback',
+        query = {'client_id': self.get('GF_GOOGLE_CLIENT_ID'), 'redirect_uri': f'http://127.0.0.1:{PORT}/oauth/google/callback',
                  'response_type': 'code', 'access_type': 'offline', 'prompt': 'consent', 'state': state,
                  'scope': 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly'}
         return 'https://accounts.google.com/o/oauth2/v2/auth?' + urllib.parse.urlencode(query)
@@ -139,7 +140,7 @@ class Credentials:
             raise ValueError('Autorização expirada ou inválida. Inicie a conexão novamente pela plataforma.')
         result = http_json('https://oauth2.googleapis.com/token', 'POST', {
             'client_id': self.get('GF_GOOGLE_CLIENT_ID'), 'client_secret': self.get('GF_GOOGLE_CLIENT_SECRET'),
-            'code': code, 'grant_type': 'authorization_code', 'redirect_uri': 'http://127.0.0.1:8780/oauth/google/callback'}, form=True)
+            'code': code, 'grant_type': 'authorization_code', 'redirect_uri': f'http://127.0.0.1:{PORT}/oauth/google/callback'}, form=True)
         if not result.get('refresh_token'):
             raise ValueError('O Google não forneceu uma autorização persistente. Tente autorizar novamente.')
         self.values['GF_GOOGLE_REFRESH_TOKEN'] = result['refresh_token']

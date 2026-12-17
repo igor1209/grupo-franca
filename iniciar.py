@@ -14,25 +14,25 @@ import uvicorn
 
 
 def local():
-    from backend.security import load_mfa_key, load_voice_key
+    from backend.security import PORT, load_mfa_key, load_voice_key
     load_mfa_key()
     load_voice_key()
     if not (Path(__file__).parent / 'frontend/dist/index.html').exists():
         raise SystemExit('Interface compilada ausente. Em frontend/, execute: npm run build')
     with socket.socket() as probe:
-        if probe.connect_ex(('127.0.0.1', 8780)) == 0:
-            raise SystemExit('Porta 8780 em uso. Feche a outra instancia ou abra http://127.0.0.1:8780')
+        if probe.connect_ex(('127.0.0.1', PORT)) == 0:
+            raise SystemExit(f'Porta {PORT} em uso. Feche a outra instancia ou abra http://127.0.0.1:{PORT}')
 
     def open_when_ready():
         for _ in range(60):
             with socket.socket() as check:
-                if check.connect_ex(('127.0.0.1', 8780)) == 0:
-                    webbrowser.open('http://127.0.0.1:8780')
+                if check.connect_ex(('127.0.0.1', PORT)) == 0:
+                    webbrowser.open(f'http://127.0.0.1:{PORT}')
                     return
             threading.Event().wait(.5)
     threading.Thread(target=open_when_ready, daemon=True).start()
     # Teto de conexões simultâneas: acima disso responde 503 na hora em vez de enfileirar (sobrecarga).
-    uvicorn.run('backend.main:app', host='127.0.0.1', port=8780, log_level='info', server_header=False,
+    uvicorn.run('backend.main:app', host='127.0.0.1', port=PORT, log_level='info', server_header=False,
                 limit_concurrency=100)
 
 

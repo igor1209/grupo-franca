@@ -1,0 +1,27 @@
+# CRM de um cliente (degrau 2B): uma instância por cliente, com pasta, chaves e porta próprias.
+# Criar antes: python ferramentas.py nova-instancia <cliente> --porta <N> --raiz /var/lib/grupofranca/clientes
+# Exemplo para revisão: não foi instalado nem executado.
+[Unit]
+Description=Grupo França · CRM do cliente %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=grupofranca
+Group=grupofranca
+WorkingDirectory=/opt/grupofranca/app
+EnvironmentFile=/var/lib/grupofranca/clientes/%i/painel.env
+ExecStart=/opt/grupofranca/venv/bin/python iniciar.py
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+# Cada instância só enxerga a própria pasta: as outras e as chaves do painel do dono ficam inacessíveis.
+TemporaryFileSystem=/var/lib/grupofranca/clientes:ro
+BindPaths=/var/lib/grupofranca/clientes/%i
+InaccessiblePaths=-/opt/grupofranca/app/private -/var/lib/grupofranca/painel
+
+[Install]
+WantedBy=multi-user.target

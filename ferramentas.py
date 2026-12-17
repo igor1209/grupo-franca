@@ -9,6 +9,7 @@
   exportar-banco  cópia SEM cifra do banco, para o backup.sh cifrar com gpg
   microfone    sonda local de microfone em http://127.0.0.1:8791 (não grava áudio)
   ligar-teste  liga para o SEU número (lista de teste) pelo tronco SIP, com trava e teto de tempo
+  nova-instancia  CRM de um cliente com pasta, chaves e porta próprias
   testes       testes do backend com conexões externas proibidas
 
 Os módulos de `backend` são importados dentro de cada comando: `testes` precisa definir as
@@ -31,6 +32,7 @@ from urllib.error import HTTPError
 from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parent
+PORTA = int(os.getenv("GF_SDR_PORT") or 8780)  # porta da instância (cada cliente tem a sua)
 
 
 # --- chave -----------------------------------------------------------------------------------
@@ -75,7 +77,7 @@ def process_environment(pid):
             for name, value in [field.split(b"=", 1)]}
 
 
-def server_pid(port=8780):
+def server_pid(port=PORTA):
     try:
         result = subprocess.run(["ss", "-ltnp", f"sport = :{port}"],  # noqa: S603, S607
                                 capture_output=True, text=True, check=True)
@@ -276,8 +278,8 @@ def microfone(args):
 def cifrar_banco(args):
     from backend.database import encrypt_file, key_file
     with socket.socket() as probe:
-        if probe.connect_ex(("127.0.0.1", 8780)) == 0:
-            raise SystemExit("Servidor rodando na porta 8780. Pare o serviço antes de cifrar o banco.")
+        if probe.connect_ex(("127.0.0.1", PORTA)) == 0:
+            raise SystemExit(f"Servidor rodando na porta {PORTA}. Pare o serviço antes de cifrar o banco.")
     original = encrypt_file(args.banco)
     print(f"Banco cifrado: {args.banco}\nChave: {key_file()} (copie para fora desta máquina)\n"
           f"Cópia SEM cifra guardada em {original}: apague depois de conferir o sistema.")
@@ -289,8 +291,8 @@ def girar_chave_mfa(args):
     from backend import mfa
     from backend.security import PRIVATE_DIR, load_mfa_key
     with socket.socket() as probe:
-        if probe.connect_ex(("127.0.0.1", 8780)) == 0:
-            raise SystemExit("Servidor rodando na porta 8780. Pare o serviço antes de trocar a chave do MFA.")
+        if probe.connect_ex(("127.0.0.1", PORTA)) == 0:
+            raise SystemExit(f"Servidor rodando na porta {PORTA}. Pare o serviço antes de trocar a chave do MFA.")
     os.environ.pop("GF_SECURITY_MFA_KEY", None)
     load_mfa_key()
     old = mfa.key()
@@ -484,7 +486,7 @@ def importar_leads(args):
 
     from backend.commercial import ALIASES, norm
 
-    url = os.getenv("GF_CRM_URL", "http://127.0.0.1:8780").rstrip("/")
+    url = os.getenv("GF_CRM_URL", f"http://127.0.0.1:{PORTA}").rstrip("/")
     if not url.startswith(("https://", "http://127.0.0.1:", "http://localhost:")):
         raise SystemExit("GF_CRM_URL precisa ser https ou local: o token não sai sem cifra.")
     token = args.token_arquivo.read_text(encoding="utf-8").strip()
@@ -545,6 +547,42 @@ def ligar_teste(args):
         raise SystemExit(str(exc))
 
 
+# --- nova-instancia --------------------------------------------------------------------------
+PORTAS_RESERVADAS = {5173, 8780, 8781, 8791}  # Vite, painel do dono, voz pública, sonda de microfone
+
+
+def nova_instancia(args):
+    """CRM de um cliente: pasta de dados, chaves e porta próprias. Nada é compartilhado com outra instância."""
+    import base64
+    import secrets
+    slug, porta, raiz = args.cliente, args.porta, args.raiz.resolve()
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,40}", slug):
+        raise SystemExit("Nome inválido: use letras minúsculas, números e hífen (ex.: clinica-arrecife).")
+    if not 1024 <= porta <= 65535 or porta in PORTAS_RESERVADAS:
+        raise SystemExit(f"Porta {porta} não pode ser usada (reservadas: {sorted(PORTAS_RESERVADAS)}).")
+    base = raiz / slug
+    if base.exists():
+        raise SystemExit(f"A instância {slug} já existe. Nada foi alterado.")
+    for env in raiz.glob("*/painel.env") if raiz.is_dir() else []:
+        if f"GF_SDR_PORT={porta}\n" in env.read_text():
+            raise SystemExit(f"Porta {porta} já usada por {env.parent.name}.")
+    old = os.umask(0o077)
+    try:
+        raiz.mkdir(parents=True, exist_ok=True)
+        base.mkdir(mode=0o700)
+        for pasta in ("dados", "private"):
+            (base / pasta).mkdir(mode=0o700)
+        (base / "private/db.key").write_text(secrets.token_hex(32) + "\n")
+        (base / "private/mfa.key").write_text(base64.b64encode(secrets.token_bytes(32), altchars=b"-_").decode() + "\n")
+        (base / "painel.env").write_text(
+            f"GF_SDR_PORT={porta}\nGF_SDR_DATA_DIR={base / 'dados'}\nGF_PRIVATE_DIR={base / 'private'}\n")
+    finally:
+        os.umask(old)
+    print(f"Instância {slug} criada em {base} (porta {porta}). Chaves em {base / 'private'} (0600), sem cópia na tela.")
+    print(f"Iniciar: set -a; . {base / 'painel.env'}; set +a; .venv/bin/python iniciar.py")
+    print("Guarde uma cópia das chaves fora do servidor: sem db.key o banco não abre.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="comando", required=True)
@@ -574,7 +612,7 @@ def main():
     sub.add_argument("--teste", action="store_true", help="envia um e-mail de teste agora")
     sub.set_defaults(run=alerta_seguranca)
     sub = commands.add_parser("alerta-painel", help="e-mail ao dono quando o painel cai e quando volta")
-    sub.add_argument("--url", default="http://127.0.0.1:8780", help="endereço do painel")
+    sub.add_argument("--url", default=f"http://127.0.0.1:{PORTA}", help="endereço do painel")
     sub.set_defaults(run=alerta_painel)
     sub = commands.add_parser("girar-chave-mfa", help="troca private/mfa.key sem recadastro (servidor parado)")
     sub.add_argument("--banco", type=Path,
@@ -603,6 +641,11 @@ def main():
     sub.add_argument("--segundos", type=int, default=120, help="desliga sozinho depois deste tempo (teto de custo)")
     sub.add_argument("--ambiente", default="~/.config/grupofranca/voz.env", help="arquivo com as variáveis (modo 600)")
     sub.set_defaults(run=ligar_teste)
+    sub = commands.add_parser("nova-instancia", help="cria o CRM de um cliente: pasta, chaves e porta próprias")
+    sub.add_argument("cliente", help="nome curto, ex.: clinica-arrecife")
+    sub.add_argument("--porta", type=int, required=True)
+    sub.add_argument("--raiz", type=Path, default=Path(os.getenv("GF_INSTANCIAS_DIR") or Path.home() / "GrupoFrancaClientes"))
+    sub.set_defaults(run=nova_instancia)
     sub = commands.add_parser("testes", help="testes do backend sem rede")
     sub.add_argument("padrao", nargs="?", default="test_*.py", help="padrão de arquivos de teste")
     sub.set_defaults(run=testes)
