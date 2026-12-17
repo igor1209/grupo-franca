@@ -7,11 +7,11 @@ const DONUT_COLORS = ["var(--tag-gray)", "var(--tag-sky)", "var(--tag-purple)", 
 import { can, commercialStage, FOLLOWUP_FILTERS, followupStatus, matchFollowup, type Action, type State, type User } from "./types";
 
 type Props = { state: State; act: Action; busy: boolean };
-const stages: Record<string, string> = {
+export const stages: Record<string, string> = {
   new: "Novos",
   contacted: "Contatados",
-  qualified: "Qualificados",
-  meeting: "Reunião",
+  qualified: "Em conversa",
+  meeting: "Demonstração",
   proposal: "Proposta",
   won: "Ganho",
   lost: "Perdido",
@@ -62,7 +62,7 @@ export function Overview({
   const cards = [
     ["Contatos", state.leads.length, Users],
     [
-      "Qualificados",
+      "Em andamento",
       state.leads.filter((l) =>
         ["qualified", "meeting", "proposal"].includes(stageOf(state, l)),
       ).length,

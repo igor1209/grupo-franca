@@ -33,8 +33,8 @@ PERMISSIONS = {
 DEFAULT_PERMISSIONS = ['create', 'edit', 'move', 'message', 'book']
 SESSION_IDLE_SECONDS = 30 * 60
 STAGES = {
-    'new': 'Novos', 'contacted': 'Contatados', 'qualified': 'Qualificados',
-    'meeting': 'Reunião', 'proposal': 'Proposta', 'won': 'Ganho', 'lost': 'Perdido',
+    'new': 'Novos', 'contacted': 'Contatados', 'qualified': 'Em conversa',
+    'meeting': 'Demonstração', 'proposal': 'Proposta', 'won': 'Ganho', 'lost': 'Perdido',
 }
 
 

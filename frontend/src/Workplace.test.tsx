@@ -8,7 +8,7 @@ import {
   waitFor,
   cleanup,
 } from "@testing-library/react";
-import { SalesPipeline, Management, Overview } from "./Workplace";
+import { SalesPipeline, Management, Overview, stages as stageLabels } from "./Workplace";
 import { Access } from "./Access";
 import type { State, User } from "./types";
 beforeAll(() => {
@@ -347,4 +347,8 @@ it("funil filtra por retorno vencido", () => {
   fireEvent.change(screen.getByLabelText("Filtrar por retorno"), { target: { value: "overdue" } });
   expect(screen.queryByText("Caio")).toBeNull();
   expect(screen.getByText("Ana")).toBeTruthy();
+});
+it("nomeia as etapas pelo que o lead fez: Em conversa e Demonstração", () => {
+  expect(stageLabels.qualified).toBe("Em conversa");
+  expect(stageLabels.meeting).toBe("Demonstração");
 });

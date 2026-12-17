@@ -573,3 +573,12 @@ class RetentionTests(unittest.TestCase):
                 self.assertEqual([r[0] for r in store.db.execute('SELECT key FROM team_auth_attempts')],['live'])
                 self.assertEqual(store.db.execute('SELECT count(*) FROM gf_agent_audit').fetchone()[0],1)
             finally: store.db.close()
+
+
+class StageLabelTests(unittest.TestCase):
+    def test_funnel_labels_describe_what_the_lead_did(self):
+        # Decisão do dono (17/12/2026): etapa nomeada pela ação comprovada do lead.
+        from backend.team import STAGES
+        self.assertEqual(STAGES['qualified'], 'Em conversa')
+        self.assertEqual(STAGES['meeting'], 'Demonstração')
+        self.assertEqual(list(STAGES), ['new','contacted','qualified','meeting','proposal','won','lost'])
