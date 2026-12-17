@@ -140,6 +140,14 @@ class AgentAPITests(unittest.TestCase):
         for bad in ({'contato': ''}, {'contato': 'a@x.com.br'}, {'email': ''}, {'site': 'https://x.com.br'}, {'site': ''}):
             self.assertEqual(len(ferramentas.lead_padrao({**ok, **bad})), 1, bad)
 
+    def test_csv_standard_accepts_weak_or_offline_site(self):
+        import ferramentas
+        row = {'contato': '(81) 98888-7777', 'email': '', 'site': ''}
+        for site in ('sem site', 'Site não localizado', 'fora do ar', 'site fraco'):
+            self.assertEqual(ferramentas.lead_padrao({**row, 'site': site}, email=False), [], site)
+        for site in ('https://x.com.br', 'site bom', ''):
+            self.assertEqual(len(ferramentas.lead_padrao({**row, 'site': site}, email=False)), 1, site)
+
     def test_import_script_explains_csv_without_separator(self):
         import argparse
         import ferramentas
