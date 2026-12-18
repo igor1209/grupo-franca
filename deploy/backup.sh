@@ -12,7 +12,8 @@ for ferramenta in gpg sqlite3 tar; do
 done
 dados="${GF_SDR_DATA_DIR:?defina GF_SDR_DATA_DIR}"
 destino="${GF_BACKUP_DIR:-$dados/backups}"
-chave="${GF_BACKUP_KEY:-$(cd "$(dirname "$0")/.." && pwd)/private/backup.key}"
+# Instância de cliente: chave na pasta privada dela (GF_PRIVATE_DIR), nunca a do painel do dono.
+chave="${GF_BACKUP_KEY:-${GF_PRIVATE_DIR:-$(cd "$(dirname "$0")/.." && pwd)/private}/backup.key}"
 mkdir -p "$destino"
 chmod 700 "$destino"
 if [ ! -s "$chave" ]; then

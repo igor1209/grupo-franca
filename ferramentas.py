@@ -29,6 +29,7 @@ import time
 import tempfile
 import unittest
 from urllib.error import HTTPError
+from urllib.parse import urlsplit
 from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parent
@@ -560,6 +561,15 @@ def nova_instancia(args):
         raise SystemExit("Nome inválido: use letras minúsculas, números e hífen (ex.: clinica-arrecife).")
     if not 1024 <= porta <= 65535 or porta in PORTAS_RESERVADAS:
         raise SystemExit(f"Porta {porta} não pode ser usada (reservadas: {sorted(PORTAS_RESERVADAS)}).")
+    dominio = site = None
+    if args.dominio:
+        dominio = urlsplit("https://" + args.dominio)
+        if (not re.fullmatch(r"[a-z0-9.-]+\.[a-z]{2,}", args.dominio) or dominio.hostname in {"localhost"}):
+            raise SystemExit("Domínio inválido: use só o nome, ex.: crm-clinica.seudominio.com.br")
+    if args.site:
+        site = urlsplit(args.site)
+        if site.scheme != "https" or not site.hostname or site.path not in ("", "/") or site.query or site.username:
+            raise SystemExit("Site inválido: use https://dominio-do-site-do-cliente, sem caminho.")
     base = raiz / slug
     if base.exists():
         raise SystemExit(f"A instância {slug} já existe. Nada foi alterado.")
@@ -574,8 +584,14 @@ def nova_instancia(args):
             (base / pasta).mkdir(mode=0o700)
         (base / "private/db.key").write_text(secrets.token_hex(32) + "\n")
         (base / "private/mfa.key").write_text(base64.b64encode(secrets.token_bytes(32), altchars=b"-_").decode() + "\n")
-        (base / "painel.env").write_text(
-            f"GF_SDR_PORT={porta}\nGF_SDR_DATA_DIR={base / 'dados'}\nGF_PRIVATE_DIR={base / 'private'}\n")
+        env = (f"GF_SDR_PORT={porta}\nGF_SDR_DATA_DIR={base / 'dados'}\nGF_PRIVATE_DIR={base / 'private'}\n"
+               f"GF_BACKUP_DIR={base / 'backups'}\n")
+        if dominio:
+            env += f"GF_PUBLIC_ORIGIN=https://{args.dominio}\n"
+            (base / "Caddyfile").write_text(f"{args.dominio} {{\n\tencode zstd gzip\n\treverse_proxy 127.0.0.1:{porta}\n}}\n")
+        if site:
+            env += f"GF_CAPTURA_ORIGENS=https://{site.netloc}\n"
+        (base / "painel.env").write_text(env)
     finally:
         os.umask(old)
     print(f"Instância {slug} criada em {base} (porta {porta}). Chaves em {base / 'private'} (0600), sem cópia na tela.")
@@ -644,6 +660,8 @@ def main():
     sub = commands.add_parser("nova-instancia", help="cria o CRM de um cliente: pasta, chaves e porta próprias")
     sub.add_argument("cliente", help="nome curto, ex.: clinica-arrecife")
     sub.add_argument("--porta", type=int, required=True)
+    sub.add_argument("--dominio", help="endereço público do CRM, ex.: crm-clinica.seudominio.com.br (gera o bloco do Caddy)")
+    sub.add_argument("--site", help="site do cliente que pode enviar o formulário, ex.: https://clinica.com.br")
     sub.add_argument("--raiz", type=Path, default=Path(os.getenv("GF_INSTANCIAS_DIR") or Path.home() / "GrupoFrancaClientes"))
     sub.set_defaults(run=nova_instancia)
     sub = commands.add_parser("testes", help="testes do backend sem rede")
