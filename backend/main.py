@@ -23,7 +23,7 @@ from .core import PHASES, now
 from .commercial import GrowthService as CommercialService
 from .team import TeamStore as WorkspaceStore, AccessError, Throttled, Saturated, authorize, scoped_state, password_hash, verify_password
 from .commercial import RUNTIME
-from . import whatsapp, google_accounts, calendar_view, agents, agent_api
+from . import whatsapp, google_accounts, calendar_view, agents, agent_api, captura
 from .voice.api import install as install_voice_api
 from .voice.live import install as install_live_voice
 from .security import (LOCAL_ORIGINS, PUBLIC_ORIGIN, MAX_JSON_BYTES, apply_headers, client_key, recent_alerts, event as security_event,
@@ -186,6 +186,7 @@ async def security_envelope(request: Request, call_next):
 # on this same authenticated app so browser sessions use the existing DB/token.
 install_voice_api(app, lambda: DB)
 agent_api.install(app, lambda: DB)
+captura.install(app, lambda: DB)
 install_live_voice(app, lambda: DB, lambda: TOKEN)
 
 @app.get('/api/session')
