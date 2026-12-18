@@ -10,6 +10,7 @@
   microfone    sonda local de microfone em http://127.0.0.1:8791 (não grava áudio)
   ligar-teste  liga para o SEU número (lista de teste) pelo tronco SIP, com trava e teto de tempo
   nova-instancia  CRM de um cliente com pasta, chaves e porta próprias
+  checar-instancia  segurança do CRM de um cliente antes do primeiro dado
   testes       testes do backend com conexões externas proibidas
 
 Os módulos de `backend` são importados dentro de cada comando: `testes` precisa definir as
@@ -588,7 +589,8 @@ def nova_instancia(args):
                f"GF_BACKUP_DIR={base / 'backups'}\n")
         if dominio:
             env += f"GF_PUBLIC_ORIGIN=https://{args.dominio}\n"
-            (base / "Caddyfile").write_text(f"{args.dominio} {{\n\tencode zstd gzip\n\treverse_proxy 127.0.0.1:{porta}\n}}\n")
+            (base / "Caddyfile").write_text(f"{args.dominio} {{\n\ttls {{\n\t\tprotocols tls1.3\n\t}}\n"
+                                            f"\tencode zstd gzip\n\treverse_proxy 127.0.0.1:{porta}\n}}\n")
         if site:
             env += f"GF_CAPTURA_ORIGENS=https://{site.netloc}\n"
         (base / "painel.env").write_text(env)
@@ -597,6 +599,42 @@ def nova_instancia(args):
     print(f"Instância {slug} criada em {base} (porta {porta}). Chaves em {base / 'private'} (0600), sem cópia na tela.")
     print(f"Iniciar: set -a; . {base / 'painel.env'}; set +a; .venv/bin/python iniciar.py")
     print("Guarde uma cópia das chaves fora do servidor: sem db.key o banco não abre.")
+
+
+def checar_instancia(args):
+    """Confere a segurança do CRM de um cliente antes do primeiro dado. Não mostra nem altera chaves."""
+    base = args.pasta.resolve()
+    falhas = []
+
+    def item(ok, texto):
+        print(("OK     " if ok else "FALHA  ") + texto)
+        if not ok:
+            falhas.append(texto)
+
+    def modo(path, esperado):
+        return path.exists() and not path.is_symlink() and path.stat().st_mode & 0o777 == esperado
+
+    for pasta in ("dados", "private"):
+        item(modo(base / pasta, 0o700), f"pasta {pasta}/ só do dono (0700)")
+    for arquivo in ("private/db.key", "private/mfa.key", "painel.env"):
+        item(modo(base / arquivo, 0o600), f"{arquivo} só do dono (0600)")
+    env = {}
+    if (base / "painel.env").exists():
+        env = dict(l.split("=", 1) for l in (base / "painel.env").read_text().splitlines() if "=" in l)
+    item(env.get("GF_PRIVATE_DIR") == str(base / "private"), "GF_PRIVATE_DIR aponta para as chaves desta instância")
+    item(env.get("GF_PUBLIC_ORIGIN", "").startswith("https://"), "GF_PUBLIC_ORIGIN com https (endereço público)")
+    item(all(o.startswith("https://") for o in env.get("GF_CAPTURA_ORIGENS", "https://").split(",")),
+         "GF_CAPTURA_ORIGENS só com https")
+    banco = Path(env.get("GF_SDR_DATA_DIR", base / "dados")) / "sdr.sqlite3"
+    item(banco.exists() and banco.read_bytes()[:16] != b"SQLite format 3\0", "banco existe e está com cifra (SQLCipher)")
+    caddy = base / "Caddyfile"
+    item(caddy.exists() and "protocols tls1.3" in caddy.read_text(), "Caddyfile com HTTPS só em TLS 1.3")
+    if (base / "private/backup.key").exists():
+        item(modo(base / "private/backup.key", 0o600), "private/backup.key só do dono (0600)")
+    else:
+        print("AVISO  backup ainda não rodou (grupofranca-backup-cliente@.timer)")
+    print("Resultado: " + ("OK" if not falhas else f"{len(falhas)} falha(s); não coloque dados de cliente ainda."))
+    raise SystemExit(1 if falhas else 0)
 
 
 def main():
@@ -664,6 +702,9 @@ def main():
     sub.add_argument("--site", help="site do cliente que pode enviar o formulário, ex.: https://clinica.com.br")
     sub.add_argument("--raiz", type=Path, default=Path(os.getenv("GF_INSTANCIAS_DIR") or Path.home() / "GrupoFrancaClientes"))
     sub.set_defaults(run=nova_instancia)
+    sub = commands.add_parser("checar-instancia", help="confere a segurança do CRM de um cliente antes do 1º dado")
+    sub.add_argument("pasta", type=Path, help="pasta da instância, ex.: ~/GrupoFrancaClientes/clinica-x")
+    sub.set_defaults(run=checar_instancia)
     sub = commands.add_parser("testes", help="testes do backend sem rede")
     sub.add_argument("padrao", nargs="?", default="test_*.py", help="padrão de arquivos de teste")
     sub.set_defaults(run=testes)

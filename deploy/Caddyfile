@@ -3,6 +3,9 @@
 # 2) O Caddy emite e renova o certificado sozinho (as portas 80 e 443 precisam estar abertas).
 
 crm.seu-dominio.example {
+	tls {
+		protocols tls1.3
+	}
 	encode zstd gzip
 	reverse_proxy 127.0.0.1:8780
 }
