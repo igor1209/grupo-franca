@@ -29,11 +29,22 @@ def public_origin(value):
     return "https://" + parsed.netloc
 
 
+def port(value):
+    """GF_SDR_PORT: porta local do painel. Cada instância de cliente usa a sua (padrão 8780)."""
+    if not value:
+        return 8780
+    if not value.isdigit() or not 1024 <= int(value) <= 65535:
+        raise ValueError("GF_SDR_PORT inválida: use um número entre 1024 e 65535.")
+    return int(value)
+
+
+PORT = port(os.getenv("GF_SDR_PORT", ""))
 PUBLIC_ORIGIN = public_origin(os.getenv("GF_PUBLIC_ORIGIN", ""))
-LOCAL_ORIGINS = frozenset({"http://127.0.0.1:8780", "http://localhost:8780",
+LOCAL_ORIGINS = frozenset({f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}",
                            "http://127.0.0.1:5173", "http://localhost:5173"} | ({PUBLIC_ORIGIN} if PUBLIC_ORIGIN else set()))
 MAX_JSON_BYTES = 1_200_000
-PRIVATE_DIR = Path(__file__).resolve().parent.parent / "private"
+# GF_PRIVATE_DIR: chaves da instância (db.key, mfa.key). Cada cliente tem a sua; padrão: private/ do código.
+PRIVATE_DIR = Path(os.getenv("GF_PRIVATE_DIR") or Path(__file__).resolve().parent.parent / "private")
 SECURITY_LOG = logging.getLogger("grupo_franca.security")
 class PrivateRotatingFileHandler(RotatingFileHandler):
     def doRollover(self):
@@ -166,7 +177,7 @@ def apply_headers(request, response):
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
         "img-src 'self' data: blob:; font-src 'self' data:; "
-        "connect-src 'self' ws://127.0.0.1:8780 ws://localhost:8780"
+        f"connect-src 'self' ws://127.0.0.1:{PORT} ws://localhost:{PORT}"
         + (" wss://" + urlsplit(PUBLIC_ORIGIN).netloc if PUBLIC_ORIGIN else "") + "; "
         "media-src 'self' blob:; worker-src 'self' blob:; "
         "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")

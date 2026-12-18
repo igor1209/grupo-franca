@@ -323,7 +323,7 @@ def google_callback(code: str = '', state: str = '', error: str = ''):
     try:
         # Sem a trava global: finish usa transação própria, e um flood aqui não pode travar as ações.
         google_accounts.Vault(store).finish(code, state, error)
-        return HTMLResponse('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Grupo França</title><body style="background:#0b0b0b;color:#eee;font:16px sans-serif;padding:40px"><h1>Google Calendar autorizado.</h1><p>Feche esta aba e atualize os dados na plataforma para testar a conexão.</p><a style="color:#8ab4ff" href="http://127.0.0.1:8780">Voltar à plataforma</a></body></html>')
+        return HTMLResponse('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Grupo França</title><body style="background:#0b0b0b;color:#eee;font:16px sans-serif;padding:40px"><h1>Google Calendar autorizado.</h1><p>Feche esta aba e atualize os dados na plataforma para testar a conexão.</p><a style="color:#8ab4ff" href="/">Voltar à plataforma</a></body></html>')
     except Exception:
         return HTMLResponse('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><body><h1>Autorização não concluída.</h1><p>Volte à plataforma e inicie a conexão novamente. Use a mesma conta Google das suas reservas e conceda as permissões de agenda. Se o problema persistir, peça ao administrador para conferir a integração.</p></body></html>', status_code=400)
     finally:
