@@ -125,7 +125,7 @@ def install(app, path_getter):
             if len(body) > MAX_BYTES:
                 return cors(JSONResponse({'error': 'Envio muito grande.'}, 413), origin)
         path = path_getter()
-        # shortcut: atrás do proxy todo IP vira 127.0.0.1; ler X-Forwarded-For do proxy confiável na tarefa 18 (VPS).
+        # Atrás do Caddy o IP vem do X-Forwarded-For, aceito só do proxy local (iniciar.SERVIDOR).
         blocked = (limited(request, 'captura', client_key(request, path), LIMITE_IP, 3600)
                    or limited(request, 'captura-dia', (str(path), 'todos'), LIMITE_DIA, 86400))
         if blocked:

@@ -1,0 +1,10 @@
+[Unit]
+Description=Grupo França · backup diário do CRM do cliente %i
+
+[Timer]
+OnCalendar=*-*-* 03:20
+RandomizedDelaySec=20m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

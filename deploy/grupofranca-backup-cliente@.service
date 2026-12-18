@@ -1,0 +1,20 @@
+# Backup cifrado diário do CRM de um cliente, com a chave da própria instância. Exemplo: não instalado.
+# Ativar: systemctl enable --now grupofranca-backup-cliente@<cliente>.timer
+[Unit]
+Description=Grupo França · backup do CRM do cliente %i
+
+[Service]
+Type=oneshot
+User=grupofranca
+Group=grupofranca
+WorkingDirectory=/opt/grupofranca/app
+EnvironmentFile=/var/lib/grupofranca/clientes/%i/painel.env
+Environment=GF_PYTHON=/opt/grupofranca/venv/bin/python
+ExecStart=/opt/grupofranca/app/deploy/backup.sh
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+TemporaryFileSystem=/var/lib/grupofranca/clientes:ro
+BindPaths=/var/lib/grupofranca/clientes/%i
+InaccessiblePaths=-/opt/grupofranca/app/private -/var/lib/grupofranca/painel

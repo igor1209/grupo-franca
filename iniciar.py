@@ -13,6 +13,12 @@ from pathlib import Path
 import uvicorn
 
 
+# Teto de conexões simultâneas: acima disso responde 503 na hora em vez de enfileirar (sobrecarga).
+# IP do visitante: só o proxy local (Caddy) pode informá-lo por X-Forwarded-For; ignora FORWARDED_ALLOW_IPS do ambiente.
+SERVIDOR = dict(host='127.0.0.1', log_level='info', server_header=False, limit_concurrency=100,
+                proxy_headers=True, forwarded_allow_ips='127.0.0.1')
+
+
 def local():
     from backend.security import PORT, load_mfa_key, load_voice_key
     load_mfa_key()
@@ -31,9 +37,7 @@ def local():
                     return
             threading.Event().wait(.5)
     threading.Thread(target=open_when_ready, daemon=True).start()
-    # Teto de conexões simultâneas: acima disso responde 503 na hora em vez de enfileirar (sobrecarga).
-    uvicorn.run('backend.main:app', host='127.0.0.1', port=PORT, log_level='info', server_header=False,
-                limit_concurrency=100)
+    uvicorn.run('backend.main:app', port=PORT, **SERVIDOR)
 
 
 def publica():
