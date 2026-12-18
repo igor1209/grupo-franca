@@ -175,7 +175,15 @@ export interface User {
   must_change: number;
   created: string;
 }
+export interface SiteResponse {
+  total: number;
+  responded: number;
+  waiting: number;
+  waiting_over_1h: number;
+  median_minutes: number | null;
+}
 export interface Team {
+  site_response?: SiteResponse;
   users: User[];
   assignments: Record<string, number>;
   stages: Record<string, string>;

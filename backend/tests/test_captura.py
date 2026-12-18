@@ -27,7 +27,7 @@ class CapturaTests(unittest.TestCase):
             p.start()
         self.client = TestClient(main.app, base_url='http://127.0.0.1:8780')
         self.client.__enter__()
-        headers = {'X-SDR-Token': self.client.get('/api/session').json()['token']}
+        self.headers = headers = {'X-SDR-Token': self.client.get('/api/session').json()['token']}
         self.assertEqual(self.client.post('/api/auth/setup', json={'password': 'Manager.Password.2030'}, headers=headers).status_code, 200)
 
     def tearDown(self):
@@ -129,6 +129,26 @@ class CapturaTests(unittest.TestCase):
         response = self.client.post('/captura', content=big, headers={'Origin': SITE, 'Content-Type': 'application/json'})
         self.assertEqual(response.status_code, 413)
         self.assertEqual(self.leads(), [])
+
+    def test_painel_mostra_tempo_ate_a_primeira_resposta(self):
+        self.send()
+        self.send({**OK, 'telefone': '(81) 98888-0001', 'email': 'b@example.test'})
+        [first, second] = sorted(r[0] for r in self.leads())
+        from datetime import timedelta
+        from backend.core import now
+        with connect(main.DB) as db:  # chegaram há 90 min
+            db.execute('UPDATE leads SET created=? WHERE id IN (?,?)',
+                       ((now() - timedelta(minutes=90)).isoformat(timespec='seconds'), first, second))
+            db.commit()
+        moved = self.client.post('/api/action', json={'action': 'team_move', 'id': first, 'stage': 'contacted'}, headers=self.headers)
+        self.assertEqual(moved.status_code, 200, moved.text)
+        site = self.client.get('/api/state', headers=self.headers).json()['team']['site_response']
+        self.assertEqual((site['total'], site['responded'], site['waiting'], site['waiting_over_1h']), (2, 1, 1, 1))
+        self.assertTrue(85 <= site['median_minutes'] <= 95, site)
+
+    def test_painel_sem_contatos_do_site(self):
+        site = self.client.get('/api/state', headers=self.headers).json()['team']['site_response']
+        self.assertEqual(site, {'total': 0, 'responded': 0, 'waiting': 0, 'waiting_over_1h': 0, 'median_minutes': None})
 
     def test_origens_configuradas_precisam_ser_https(self):
         with patch.dict('os.environ', {'GF_CAPTURA_ORIGENS': 'http://inseguro.com.br'}):

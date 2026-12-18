@@ -530,8 +530,23 @@ class TeamStore(GrowthStore):
             outcome, saved = rows.get(lid, (None, None))
             return outcome if outcome in ('won','lost') else saved or 'new'
         return {'stages':{str(l['id']):stage(l['id']) for l in leads},'stage_labels':STAGES,
+                'site_response':self.site_response(ids),
                 'assignments':assignments,'permission_labels':PERMISSIONS,
                 'users':self.users() if user['role']=='manager' else [user]}
+
+    def site_response(self, ids):
+        """Contatos do formulário do site: quantos já foram respondidos e o tempo até a 1ª ação no CRM.
+        Resposta = primeira mudança de etapa ou envio registrado. Resposta pelo WhatsApp pessoal só conta se o card for movido."""
+        from datetime import datetime
+        from statistics import median
+        rows = [r for r in self.db.execute('''SELECT l.id,l.created,(SELECT min(a.created) FROM team_audit a
+            WHERE a.lead_id=l.id AND a.action IN ('team_move','send')) FROM leads l JOIN gf_profiles p ON p.lead_id=l.id
+            WHERE p.source='Site (formulário)' ''') if r[0] in ids]
+        minutes = [(datetime.fromisoformat(r[2]) - datetime.fromisoformat(r[1])).total_seconds() / 60 for r in rows if r[2]]
+        waiting = [r for r in rows if not r[2]]
+        late = sum((now() - datetime.fromisoformat(r[1])).total_seconds() > 3600 for r in waiting)
+        return {'total':len(rows),'responded':len(minutes),'waiting':len(waiting),'waiting_over_1h':late,
+                'median_minutes':round(median(minutes)) if minutes else None}
 
     def management(self, start, end):
         from datetime import datetime
