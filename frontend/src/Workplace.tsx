@@ -41,6 +41,33 @@ function SecurityAlert({ alerts }: { alerts: NonNullable<State["security_alerts"
   );
 }
 
+const minutes = (m: number | null) => (m === null ? "—" : m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${m % 60}m`);
+
+/** Contatos do formulário do site: quantos foram respondidos e em quanto tempo (1ª ação no CRM). */
+function SiteResponseCard({ site }: { site: import("./types").SiteResponse }) {
+  const cards = [
+    ["Recebidos", site.total, "contatos do formulário do site"],
+    ["Respondidos", Math.round((100 * site.responded) / site.total) + "%", "mudaram de etapa ou receberam mensagem"],
+    ["Tempo até responder", minutes(site.median_minutes), "mediana, da chegada à 1ª ação"],
+    ["Esperando há +1 h", site.waiting_over_1h, "sem nenhuma ação ainda"],
+  ] as const;
+  return (
+    <section className="card work-pad" aria-label="Contatos do site">
+      <div className="work-title">
+        <h2>Contatos do site</h2>
+      </div>
+      <div className="work-stats">
+        {cards.map(([label, value, hint]) => (
+          <article className="card" key={label} title={hint}>
+            <span>{label}</span>
+            <b>{value}</b>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export function Overview({
   state,
   open,
@@ -93,6 +120,7 @@ export function Overview({
           </article>
         ))}
       </div>
+      {!!state.team?.site_response?.total && <SiteResponseCard site={state.team.site_response} />}
       {state.luiza && <LuizaFunnel stats={state.luiza} />}
       <div className="work-home-grid">
         <section className="card work-pad">

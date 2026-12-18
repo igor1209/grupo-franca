@@ -352,3 +352,16 @@ it("nomeia as etapas pelo que o lead fez: Em conversa e Demonstração", () => {
   expect(stageLabels.qualified).toBe("Em conversa");
   expect(stageLabels.meeting).toBe("Demonstração");
 });
+it("mostra o tempo até a primeira resposta dos contatos do site", () => {
+  const base = fixture();
+  const state = { ...base, team: { ...base.team!, site_response: { total: 4, responded: 3, waiting: 1, waiting_over_1h: 1, median_minutes: 95 } } } as State;
+  const { unmount } = render(<Overview state={state} open={() => {}} navigate={() => {}} newContact={() => {}} />);
+  const box = screen.getByRole("region", { name: "Contatos do site" });
+  expect(box.textContent).toContain("Recebidos4");
+  expect(box.textContent).toContain("Respondidos75%");
+  expect(box.textContent).toContain("Tempo até responder1h 35m");
+  expect(box.textContent).toContain("Esperando há +1 h1");
+  unmount();
+  render(<Overview state={fixture()} open={() => {}} navigate={() => {}} newContact={() => {}} />);
+  expect(screen.queryByRole("region", { name: "Contatos do site" })).toBeNull();
+});
